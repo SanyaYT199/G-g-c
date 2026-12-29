@@ -1,14 +1,17 @@
 
 package com.ggc
 
-import android.util.Base64
-
 enum class GameAction {
     LOOK_AROUND,
     MOVE_FORWARD,
     MOVE_BACKWARD,
     MOVE_LEFT,
     MOVE_RIGHT,
+    MOVE_FORWARD_LEFT,
+    MOVE_FORWARD_RIGHT,
+    MOVE_BACKWARD_LEFT,
+    MOVE_BACKWARD_RIGHT,
+    JUMP,
     STOP,
     CHAT,
     INTERACT,
@@ -23,24 +26,9 @@ data class GameObservation(
 )
 
 class GameDecisionEngine {
-
     fun decide(observation: GameObservation): GameAction {
-        if (!observation.gameLoaded) {
-            return GameAction.WAIT
-        }
-
-        val text = observation.visibleText
-            .joinToString(" ")
-            .lowercase()
-
-        if ("connect" in text || "подключ" in text) {
-            return GameAction.WAIT
-        }
-
-        if (!observation.playerDetected) {
-            return GameAction.LOOK_AROUND
-        }
-
+        if (!observation.gameLoaded) return GameAction.WAIT
+        if (!observation.playerDetected) return GameAction.LOOK_AROUND
         return GameAction.MOVE_FORWARD
     }
 }
