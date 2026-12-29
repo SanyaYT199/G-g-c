@@ -18,6 +18,9 @@ class GameBrain(
     private var lastAction: GameAction? = null
     private var sameActionCount = 0
     private var actionsSinceBuild = 0
+    private var buildStep = 0
+
+    private val decisionEngine = GameDecisionEngine()
 
     fun think(
         observation: GameObservation,
@@ -48,46 +51,50 @@ class GameBrain(
     }
 
     private fun chooseAction(): GameAction {
-        actionsSinceBuild++
-
-        val next = when {
-            actionsSinceBuild >= 20 -> {
-                actionsSinceBuild = 0
-                GameAction.OPEN_BUILD_MENU
-            }
-
-            else -> {
-                val actions = listOf(
-                    GameAction.MOVE_FORWARD,
-                    GameAction.MOVE_LEFT,
-                    GameAction.MOVE_RIGHT,
-                    GameAction.MOVE_FORWARD_LEFT,
-                    GameAction.MOVE_FORWARD_RIGHT,
-                    GameAction.JUMP,
-                    GameAction.LOOK_AROUND,
-                    GameAction.LOOK_UP,
-                    GameAction.LOOK_DOWN
-                )
-
-                var selected = actions.random()
-
-                if (selected == lastAction) {
-                    sameActionCount++
-                } else {
-                    sameActionCount = 0
-                }
-
-                if (sameActionCount >= 2) {
-                    selected = actions.filter { it != lastAction }.random()
-                    sameActionCount = 0
-                }
-
-                selected
-            }
+        if (buildStep == 1) {
+            buildStep = 2
+            return GameAction.PLACE_BLOCK
         }
 
-        lastAction = next
-        return next
+        if (buildStep == 2) {
+            buildStep = 0
+        }
+
+        actionsSinceBuild++
+
+        if (actionsSinceBuild >= 20) {
+            actionsSinceBuild = 0
+            buildStep = 1
+            return GameAction.OPEN_BUILD_MENU
+        }
+
+        val actions = listOf(
+            GameAction.MOVE_FORWARD,
+            GameAction.MOVE_LEFT,
+            GameAction.MOVE_RIGHT,
+            GameAction.MOVE_FORWARD_LEFT,
+            GameAction.MOVE_FORWARD_RIGHT,
+            GameAction.JUMP,
+            GameAction.LOOK_AROUND,
+            GameAction.LOOK_UP,
+            GameAction.LOOK_DOWN
+        )
+
+        var selected = actions.random()
+
+        if (selected == lastAction) {
+            sameActionCount++
+        } else {
+            sameActionCount = 0
+        }
+
+        if (sameActionCount >= 2) {
+            selected = actions.filter { it != lastAction }.random()
+            sameActionCount = 0
+        }
+
+        lastAction = selected
+        return selected
     }
 
     fun close() {
