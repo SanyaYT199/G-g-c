@@ -1,3 +1,4 @@
+
 package com.ggc
 
 import android.content.Intent
@@ -27,22 +28,24 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var running = false
 
+    private val movementActions = listOf(
+        GameAction.MOVE_FORWARD,
+        GameAction.MOVE_FORWARD,
+        GameAction.MOVE_BACKWARD,
+        GameAction.MOVE_LEFT,
+        GameAction.MOVE_RIGHT,
+        GameAction.LOOK_AROUND,
+        GameAction.LOOK_UP,
+        GameAction.LOOK_DOWN,
+        GameAction.JUMP,
+        GameAction.STOP
+    )
+
     private val movementLoop = object : Runnable {
         override fun run() {
             if (!running) return
 
-            val actions = listOf(
-                GameAction.MOVE_FORWARD,
-                GameAction.MOVE_FORWARD,
-                GameAction.MOVE_BACKWARD,
-                GameAction.MOVE_LEFT,
-                GameAction.MOVE_RIGHT,
-                GameAction.LOOK_AROUND,
-                GameAction.JUMP,
-                GameAction.STOP
-            )
-
-            val action = actions.random()
+            val action = movementActions.random()
             val success = actionExecutor?.execute(action) ?: false
 
             statusText.text =
