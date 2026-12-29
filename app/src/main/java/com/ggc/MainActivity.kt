@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.content.Intent
+import android.provider.Settings
 import android.media.projection.MediaProjectionManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -22,7 +23,6 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var recognizedText: TextView
-
     private lateinit var vision: GameVision
 
     private val handler = Handler(Looper.getMainLooper())
@@ -95,6 +95,16 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
+        val accessibilityButton = Button(this).apply {
+            text = "ВКЛЮЧИТЬ УПРАВЛЕНИЕ"
+
+            setOnClickListener {
+                startActivity(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                )
+            }
+        }
+
         val startButton = Button(this).apply {
             text = "ЗАПУСТИТЬ ЗАХВАТ ЭКРАНА"
 
@@ -131,6 +141,7 @@ class MainActivity : Activity() {
 
         layout.addView(title)
         layout.addView(status)
+        layout.addView(accessibilityButton)
         layout.addView(startButton)
         layout.addView(stopButton)
         layout.addView(recognizedText)
@@ -153,7 +164,6 @@ class MainActivity : Activity() {
         vision.analyze(
             bitmap,
             onResult = { result ->
-
                 handler.post {
                     if (!isFinishing && !isDestroyed) {
                         status.text = "Гоша видит экран"
@@ -182,6 +192,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         ScreenCaptureService.onFrameReceived = null
+
         stopService(
             Intent(this, ScreenCaptureService::class.java)
         )
