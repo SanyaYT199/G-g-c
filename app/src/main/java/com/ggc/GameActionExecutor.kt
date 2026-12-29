@@ -69,6 +69,11 @@ class GameActionExecutor(
 
             GameAction.PLACE_BLOCK -> selectBlock(0)
 
+            GameAction.ENTER_VEHICLE -> {
+                controller.releaseJoystick()
+                controller.enterVehicle()
+            }
+
             GameAction.DRIVE_GAS ->
                 controller.drive(gas = true)
 
