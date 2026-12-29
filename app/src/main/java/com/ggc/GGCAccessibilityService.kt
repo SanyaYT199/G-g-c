@@ -30,6 +30,17 @@ class GGCAccessibilityService : AccessibilityService() {
     @Volatile
     private var joystickY = 0f
 
+    private data class VehicleTouch(
+        val x: Float,
+        val y: Float,
+        val stroke: GestureDescription.StrokeDescription
+    )
+
+    @Volatile
+    private var vehicleHoldActive = false
+
+    private var vehicleTouches = emptyList<VehicleTouch>()
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -48,6 +59,8 @@ class GGCAccessibilityService : AccessibilityService() {
         targetX: Float,
         targetY: Float
     ): Boolean {
+
+        stopVehicleHold()
 
         joystickHoldActive = true
         joystickX = targetX
@@ -69,7 +82,6 @@ class GGCAccessibilityService : AccessibilityService() {
         return dispatchGesture(
             gesture,
             object : GestureResultCallback() {
-
                 override fun onCompleted(
                     gestureDescription: GestureDescription
                 ) {
@@ -90,7 +102,6 @@ class GGCAccessibilityService : AccessibilityService() {
     private fun continueJoystickHold(
         previous: GestureDescription.StrokeDescription
     ) {
-
         val continuing = joystickHoldActive
 
         val path = Path().apply {
@@ -112,7 +123,6 @@ class GGCAccessibilityService : AccessibilityService() {
         dispatchGesture(
             gesture,
             object : GestureResultCallback() {
-
                 override fun onCompleted(
                     gestureDescription: GestureDescription
                 ) {
@@ -137,6 +147,135 @@ class GGCAccessibilityService : AccessibilityService() {
         joystickHoldActive = false
     }
 
+    fun startVehicleHold(
+        gas: Boolean = false,
+        brake: Boolean = false,
+        left: Boolean = false,
+        right: Boolean = false
+    ): Boolean {
+
+        if (left && right) return false
+        if (gas && brake) return false
+
+        val points = mutableListOf<Pair<Float, Float>>()
+
+        if (gas) points.add(2700f to 1200f)
+        if (brake) points.add(2700f to 1450f)
+        if (left) points.add(400f to 1440f)
+        if (right) points.add(750f to 1440f)
+
+        if (points.isEmpty()) return false
+
+        stopJoystickHold()
+        stopVehicleHold()
+
+        vehicleHoldActive = true
+
+        val touches = points.map { point ->
+            val path = Path().apply {
+                moveTo(point.first, point.second)
+                lineTo(point.first, point.second)
+            }
+
+            val stroke = GestureDescription.StrokeDescription(
+                path, 0L, 180L, true
+            )
+
+            VehicleTouch(
+                point.first,
+                point.second,
+                stroke
+            )
+        }
+
+        vehicleTouches = touches
+
+        val builder = GestureDescription.Builder()
+
+        touches.forEach {
+            builder.addStroke(it.stroke)
+        }
+
+        return dispatchGesture(
+            builder.build(),
+            object : GestureResultCallback() {
+                override fun onCompleted(
+                    gestureDescription: GestureDescription
+                ) {
+                    continueVehicleHold(touches)
+                }
+
+                override fun onCancelled(
+                    gestureDescription: GestureDescription
+                ) {
+                    vehicleHoldActive = false
+                    vehicleTouches = emptyList()
+                    Log.w("GGC", "Удержание транспорта отменено")
+                }
+            },
+            null
+        )
+    }
+
+    private fun continueVehicleHold(
+        previousTouches: List<VehicleTouch>
+    ) {
+        val continuing = vehicleHoldActive
+
+        val nextTouches = previousTouches.map { touch ->
+            val path = Path().apply {
+                moveTo(touch.x, touch.y)
+                lineTo(touch.x, touch.y)
+            }
+
+            VehicleTouch(
+                touch.x,
+                touch.y,
+                touch.stroke.continueStroke(
+                    path,
+                    0L,
+                    if (continuing) 1000L else 1L,
+                    continuing
+                )
+            )
+        }
+
+        val builder = GestureDescription.Builder()
+
+        nextTouches.forEach {
+            builder.addStroke(it.stroke)
+        }
+
+        dispatchGesture(
+            builder.build(),
+            object : GestureResultCallback() {
+                override fun onCompleted(
+                    gestureDescription: GestureDescription
+                ) {
+                    if (continuing) {
+                        vehicleTouches = nextTouches
+                        continueVehicleHold(nextTouches)
+                    } else {
+                        vehicleHoldActive = false
+                        vehicleTouches = emptyList()
+                    }
+                }
+
+                override fun onCancelled(
+                    gestureDescription: GestureDescription
+                ) {
+                    vehicleHoldActive = false
+                    vehicleTouches = emptyList()
+                }
+            },
+            null
+        )
+    }
+
+    fun stopVehicleHold() {
+        vehicleHoldActive = false
+    }
+
     fun tap(x: Float, y: Float): Boolean {
         val path = Path().apply {
             moveTo(x, y)
@@ -159,7 +298,6 @@ class GGCAccessibilityService : AccessibilityService() {
         onCompleted: () -> Unit,
         onFailed: () -> Unit
     ) {
-
         val path = Path().apply {
             moveTo(x, y)
         }
@@ -175,7 +313,6 @@ class GGCAccessibilityService : AccessibilityService() {
         val accepted = dispatchGesture(
             gesture,
             object : GestureResultCallback() {
-
                 override fun onCompleted(
                     gestureDescription: GestureDescription
                 ) {
@@ -191,9 +328,7 @@ class GGCAccessibilityService : AccessibilityService() {
             null
         )
 
-        if (!accepted) {
-            onFailed()
-        }
+        if (!accepted) onFailed()
     }
 
     fun swipe(
@@ -203,7 +338,6 @@ class GGCAccessibilityService : AccessibilityService() {
         endY: Float,
         duration: Long = 500
     ): Boolean {
-
         val path = Path().apply {
             moveTo(startX, startY)
             lineTo(endX, endY)
@@ -224,7 +358,6 @@ class GGCAccessibilityService : AccessibilityService() {
         node: AccessibilityNodeInfo,
         result: MutableList<AccessibilityNodeInfo>
     ) {
-
         if (node.isEditable && node.isEnabled) {
             result.add(node)
         }
@@ -236,12 +369,10 @@ class GGCAccessibilityService : AccessibilityService() {
     }
 
     fun typeText(message: String): Boolean {
-
         val root = rootInActiveWindow ?: return false
 
         return try {
             val fields = mutableListOf<AccessibilityNodeInfo>()
-
             findEditableNodes(root, fields)
 
             val field = fields.firstOrNull() ?: return false
@@ -257,7 +388,6 @@ class GGCAccessibilityService : AccessibilityService() {
                 AccessibilityNodeInfo.ACTION_SET_TEXT,
                 arguments
             )
-
         } catch (e: Exception) {
             Log.e("GGC", "Ошибка ввода текста", e)
             false
@@ -265,59 +395,37 @@ class GGCAccessibilityService : AccessibilityService() {
     }
 
     fun sendChatMessage(message: String) {
-
         stopJoystickHold()
+        stopVehicleHold()
 
         val width = resources.displayMetrics.widthPixels
         val height = resources.displayMetrics.heightPixels
-
-        Log.d("GGC", "Открываем чат")
 
         tapWithCallback(
             width * 0.072f,
             height * 0.134f,
 
             onCompleted = {
-
                 handler.postDelayed({
-
                     val entered = typeText(message)
 
                     if (!entered) {
-                        Log.e(
-                            "GGC",
-                            "Не удалось ввести сообщение"
-                        )
+                        Log.e("GGC", "Не удалось ввести сообщение")
                         return@postDelayed
                     }
 
-                    Log.d("GGC", "Текст введён")
-
                     handler.postDelayed({
-
-                        Log.d("GGC", "Нажимаем отправку")
-
                         tapWithCallback(
                             width * 0.958f,
                             height * 0.336f,
-
                             onCompleted = {
-                                Log.d(
-                                    "GGC",
-                                    "Жест нажатия отправки выполнен"
-                                )
+                                Log.d("GGC", "Отправка выполнена")
                             },
-
                             onFailed = {
-                                Log.e(
-                                    "GGC",
-                                    "Жест отправки не выполнен"
-                                )
+                                Log.e("GGC", "Не удалось отправить")
                             }
                         )
-
                     }, 700)
-
                 }, 900)
             },
 
@@ -327,18 +435,18 @@ class GGCAccessibilityService : AccessibilityService() {
         )
     }
 
-    override fun onAccessibilityEvent(
-        event: AccessibilityEvent?
-    ) {
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
     }
 
     override fun onInterrupt() {
         joystickHoldActive = false
+        vehicleHoldActive = false
     }
 
     override fun onDestroy() {
-
         joystickHoldActive = false
+        vehicleHoldActive = false
+        vehicleTouches = emptyList()
 
         handler.removeCallbacksAndMessages(null)
 
