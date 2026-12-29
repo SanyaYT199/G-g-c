@@ -1,3 +1,4 @@
+
 package com.ggc
 
 import org.json.JSONObject
@@ -5,51 +6,49 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class GoshaApiClient(
-    private val serverUrl: String
+    serverUrl: String,
+    private val apiKey: String
 ) {
+    private val baseUrl = serverUrl.trimEnd('/')
 
-    fun sendObservation(
-        observation: GameObservation
-    ): String? {
+    fun sendObservation(observation: GameObservation): String? {
+        var connection: HttpURLConnection? = null
 
         return try {
-            val connection =
-                URL("$serverUrl/game/observe")
-                    .openConnection() as HttpURLConnection
+            connection = URL("$baseUrl/game/observe")
+                .openConnection() as HttpURLConnection
 
             connection.requestMethod = "POST"
             connection.connectTimeout = 10000
-            connection.readTimeout = 15000
+            connection.readTimeout = 40000
             connection.doOutput = true
-            connection.setRequestProperty(
-                "Content-Type",
-                "application/json"
-            )
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("X-API-Key", apiKey)
 
             val body = JSONObject().apply {
-                put("visibleText", JSONObject.wrap(
-                    observation.visibleText
-                ))
+                put("visibleText", JSONObject.wrap(observation.visibleText))
                 put("playerDetected", observation.playerDetected)
                 put("gameLoaded", observation.gameLoaded)
             }
 
             connection.outputStream.use {
-                it.write(body.toString().toByteArray())
+                it.write(body.toString().toByteArray(Charsets.UTF_8))
             }
 
-            if (connection.responseCode in 200..299) {
-                connection.inputStream.bufferedReader().use {
-                    it.readText()
-                }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) {
+                connection.inputStream
             } else {
-                null
-            }.also {
-                connection.disconnect()
+                connection.errorStream
             }
 
+            stream?.bufferedReader(Charsets.UTF_8)?.use {
+                it.readText()
+            }
         } catch (_: Exception) {
             null
+        } finally {
+            connection?.disconnect()
         }
     }
 }
