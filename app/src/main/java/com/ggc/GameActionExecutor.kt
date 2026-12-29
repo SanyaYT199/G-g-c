@@ -18,14 +18,7 @@ class GameActionExecutor(
 
     fun execute(action: GameAction): Boolean {
         return when (action) {
-            GameAction.LOOK_AROUND -> {
-                controller.releaseJoystick()
-                controller.swipe(
-                    x(0.75f), y(0.55f),
-                    x(0.90f), y(0.55f), 500
-                )
-            }
-
+            GameAction.LOOK_AROUND -> lookAround()
             GameAction.LOOK_UP -> lookVertical(true)
             GameAction.LOOK_DOWN -> lookVertical(false)
 
@@ -104,6 +97,15 @@ class GameActionExecutor(
         }
     }
 
+    private fun lookAround(): Boolean {
+        controller.releaseJoystick()
+
+        return controller.swipe(
+            x(0.75f), y(0.55f),
+            x(0.90f), y(0.55f), 500
+        )
+    }
+
     fun selectBlock(index: Int): Boolean {
         if (index !in 0..39) return false
 
@@ -136,14 +138,19 @@ class GameActionExecutor(
 
     private fun jump(): Boolean {
         controller.releaseJoystick()
+
+        val margin = 5.5f * density * resourcesScale()
+        val jumpX = screenWidth - margin
+        val jumpY = screenHeight - margin
+
         handler.postDelayed({
-            controller.swipe(
-                x(0.91f), y(0.78f),
-                x(0.91f), y(0.78f), 220
-            )
-        }, 150)
+            controller.tap(jumpX, jumpY)
+        }, 100)
+
         return true
     }
+
+    private fun resourcesScale(): Float = 1f
 
     private fun lookVertical(up: Boolean): Boolean {
         controller.releaseJoystick()
