@@ -23,6 +23,7 @@ enum class GameAction {
     OPEN_BUILD_MENU,
     PLACE_BLOCK,
 
+    ENTER_VEHICLE,
     DRIVE_GAS,
     DRIVE_BRAKE,
     DRIVE_LEFT,
