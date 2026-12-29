@@ -49,16 +49,7 @@ class GameActionExecutor(
                 true
             }
 
-            GameAction.OPEN_BUILD_MENU -> {
-                controller.releaseJoystick()
-                handler.postDelayed({
-                    controller.tap(
-                        x(326f / 1080f),
-                        y(1557f / 2400f)
-                    )
-                }, 200)
-                true
-            }
+            GameAction.OPEN_BUILD_MENU -> openBuildMenu()
 
             GameAction.PLACE_BLOCK -> selectBlock(0)
 
@@ -95,6 +86,24 @@ class GameActionExecutor(
 
             GameAction.CHAT -> false
         }
+    }
+
+    private fun openBuildMenu(): Boolean {
+        controller.releaseJoystick()
+
+        // Кнопка находится в 5 см от левого края
+        // и в 4 см от верхнего края.
+        val leftOffset = 5f * 160f / 2.54f * density
+        val topOffset = 4f * 160f / 2.54f * density
+
+        handler.postDelayed({
+            controller.tap(
+                leftOffset.coerceIn(0f, screenWidth.toFloat()),
+                topOffset.coerceIn(0f, screenHeight.toFloat())
+            )
+        }, 200)
+
+        return true
     }
 
     private fun lookAround(): Boolean {
@@ -136,7 +145,6 @@ class GameActionExecutor(
     private fun jump(): Boolean {
         controller.releaseJoystick()
 
-        // Примерно 5,5 см от правого нижнего края.
         val margin = 5.5f * 160f / 2.54f * density
         val jumpX = (screenWidth - margin).coerceIn(0f, screenWidth.toFloat())
         val jumpY = (screenHeight - margin).coerceIn(0f, screenHeight.toFloat())
