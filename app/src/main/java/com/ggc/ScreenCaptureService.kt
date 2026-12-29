@@ -1,3 +1,4 @@
+
 package com.ggc
 
 import android.app.Notification
@@ -75,7 +76,7 @@ class ScreenCaptureService : Service() {
             0
         ) ?: 0
 
-        val data = if (Build.VERSION.SDK_INT >= 33) {
+        val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
             intent?.getParcelableExtra(
                 EXTRA_RESULT_DATA,
                 Intent::class.java
@@ -140,7 +141,17 @@ class ScreenCaptureService : Service() {
                         val bitmap = processor.process(image)
 
                         if (bitmap != null) {
-                            onFrameReceived?.invoke(bitmap)
+                            val listener = onFrameReceived
+
+                            if (listener != null) {
+                                try {
+                                    listener.invoke(bitmap)
+                                } catch (_: Exception) {
+                                    bitmap.recycle()
+                                }
+                            } else {
+                                bitmap.recycle()
+                            }
                         }
                     } finally {
                         image.close()
@@ -201,18 +212,25 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
-        onFrameReceived = null
-
         virtualDisplay?.release()
+        virtualDisplay = null
+
+        imageReader?.setOnImageAvailableListener(null, null)
         imageReader?.close()
+        imageReader = null
 
         projection?.unregisterCallback(projectionCallback)
         projection?.stop()
+        projection = null
 
         captureThread?.quitSafely()
+        captureThread = null
+        captureHandler = null
 
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder? {
+        return null
+    }
 }
