@@ -4,7 +4,6 @@ package com.ggc
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executors
-import kotlin.random.Random
 
 class GameBrain(
     serverUrl: String,
@@ -18,6 +17,7 @@ class GameBrain(
 
     private var lastAction: GameAction? = null
     private var sameActionCount = 0
+    private var actionsSinceBuild = 0
 
     fun think(
         observation: GameObservation,
@@ -32,8 +32,11 @@ class GameBrain(
                 val action = chooseAction()
 
                 handler.post {
-                    onDecision(action)
-                    running = false
+                    try {
+                        onDecision(action)
+                    } finally {
+                        running = false
+                    }
                 }
             } catch (e: Exception) {
                 handler.post {
@@ -45,27 +48,42 @@ class GameBrain(
     }
 
     private fun chooseAction(): GameAction {
-        val actions = listOf(
-            GameAction.MOVE_FORWARD,
-            GameAction.MOVE_LEFT,
-            GameAction.MOVE_RIGHT,
-            GameAction.MOVE_FORWARD_LEFT,
-            GameAction.MOVE_FORWARD_RIGHT,
-            GameAction.JUMP,
-            GameAction.LOOK_AROUND
-        )
+        actionsSinceBuild++
 
-        var next = actions.random()
+        val next = when {
+            actionsSinceBuild >= 20 -> {
+                actionsSinceBuild = 0
+                GameAction.OPEN_BUILD_MENU
+            }
 
-        if (next == lastAction) {
-            sameActionCount++
-        } else {
-            sameActionCount = 0
-        }
+            else -> {
+                val actions = listOf(
+                    GameAction.MOVE_FORWARD,
+                    GameAction.MOVE_LEFT,
+                    GameAction.MOVE_RIGHT,
+                    GameAction.MOVE_FORWARD_LEFT,
+                    GameAction.MOVE_FORWARD_RIGHT,
+                    GameAction.JUMP,
+                    GameAction.LOOK_AROUND,
+                    GameAction.LOOK_UP,
+                    GameAction.LOOK_DOWN
+                )
 
-        if (sameActionCount >= 2) {
-            next = actions.filter { it != lastAction }.random()
-            sameActionCount = 0
+                var selected = actions.random()
+
+                if (selected == lastAction) {
+                    sameActionCount++
+                } else {
+                    sameActionCount = 0
+                }
+
+                if (sameActionCount >= 2) {
+                    selected = actions.filter { it != lastAction }.random()
+                    sameActionCount = 0
+                }
+
+                selected
+            }
         }
 
         lastAction = next
