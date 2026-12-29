@@ -1,4 +1,3 @@
-
 package com.ggc
 
 import android.content.Intent
@@ -11,6 +10,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
 
@@ -18,40 +18,55 @@ class MainActivity : ComponentActivity() {
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
 
-    private var brain: GameBrain? = null
     private var actionExecutor: GameActionExecutor? = null
+    private var accessibility: GGCAccessibilityService? = null
 
+    private val phrases = ChatPhraseLibrary()
     private val handler = Handler(Looper.getMainLooper())
 
     @Volatile
     private var running = false
 
-    private val behaviorLoop = object : Runnable {
+    private val movementLoop = object : Runnable {
         override fun run() {
             if (!running) return
 
-            val currentBrain = brain ?: return
+            val actions = listOf(
+                GameAction.MOVE_FORWARD,
+                GameAction.MOVE_FORWARD,
+                GameAction.MOVE_BACKWARD,
+                GameAction.MOVE_LEFT,
+                GameAction.MOVE_RIGHT,
+                GameAction.LOOK_AROUND,
+                GameAction.JUMP,
+                GameAction.STOP
+            )
 
-            currentBrain.think(
-                GameObservation(gameLoaded = true),
+            val action = actions.random()
+            val success = actionExecutor?.execute(action) ?: false
 
-                onDecision = { action ->
-                    if (!running) return@think
+            statusText.text =
+                "Гоша самостоятельно действует\n" +
+                "Действие: $action\n" +
+                "Фраз: ${phrases.total()}\n" +
+                "Управление: ${if (success) "выполнено" else "ошибка"}"
 
-                    val success = actionExecutor?.execute(action) ?: false
+            handler.postDelayed(this, 1800)
+        }
+    }
 
-                    statusText.text =
-                        "Гоша самостоятельно действует\n" +
-                        "Действие: $action\n" +
-                        "Управление: ${if (success) "выполнено" else "ошибка"}"
+    private val chatLoop = object : Runnable {
+        override fun run() {
+            if (!running) return
 
-                    handler.postDelayed(this, 1800)
-                },
+            val message = phrases.nextPhrase()
+            accessibility?.sendChatMessage(message)
 
-                onError = { error ->
-                    statusText.text = "Ошибка: $error"
-                    handler.postDelayed(this, 2500)
-                }
+            statusText.text = "Гоша пишет в чат:\n$message"
+
+            handler.postDelayed(
+                this,
+                Random.nextLong(45000L, 90001L)
             )
         }
     }
@@ -123,22 +138,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startGosha() {
-        val accessibility = GGCAccessibilityService.instance
+        val service = GGCAccessibilityService.instance
 
-        if (accessibility == null) {
+        if (service == null) {
             statusText.text =
                 "Сначала включи службу G-G-C в настройках специальных возможностей"
             return
         }
 
+        accessibility = service
+
         val metrics = resources.displayMetrics
 
-        brain?.close()
-
-        brain = GameBrain("", "")
-
         actionExecutor = GameActionExecutor(
-            GameController(accessibility),
+            GameController(service),
             metrics.widthPixels,
             metrics.heightPixels
         )
@@ -148,20 +161,27 @@ class MainActivity : ComponentActivity() {
         startButton.isEnabled = false
         stopButton.isEnabled = true
 
-        statusText.text = "Гоша выбирает первое действие..."
+        statusText.text =
+            "Гоша запущен\nФраз в библиотеке: ${phrases.total()}"
 
-        handler.post(behaviorLoop)
+        handler.post(movementLoop)
+
+        handler.postDelayed(
+            chatLoop,
+            Random.nextLong(45000L, 90001L)
+        )
     }
 
     private fun stopGosha() {
         running = false
-        handler.removeCallbacks(behaviorLoop)
+
+        handler.removeCallbacks(movementLoop)
+        handler.removeCallbacks(chatLoop)
 
         actionExecutor?.execute(GameAction.STOP)
 
-        brain?.close()
-        brain = null
         actionExecutor = null
+        accessibility = null
 
         statusText.text = "Гоша остановлен"
 
@@ -171,11 +191,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         running = false
-        handler.removeCallbacks(behaviorLoop)
-
-        brain?.close()
-        brain = null
-
+        handler.removeCallbacksAndMessages(null)
+        actionExecutor?.execute(GameAction.STOP)
         super.onDestroy()
     }
 }
