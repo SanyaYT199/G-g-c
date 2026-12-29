@@ -28,16 +28,29 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var running = false
 
+    // Повышенная вероятность поворотов и осмотра
     private val movementActions = listOf(
         GameAction.MOVE_FORWARD,
         GameAction.MOVE_FORWARD,
+        GameAction.MOVE_FORWARD,
         GameAction.MOVE_BACKWARD,
+
+        GameAction.MOVE_LEFT,
         GameAction.MOVE_LEFT,
         GameAction.MOVE_RIGHT,
+        GameAction.MOVE_RIGHT,
+
         GameAction.LOOK_AROUND,
+        GameAction.LOOK_AROUND,
+        GameAction.LOOK_AROUND,
+
+        GameAction.LOOK_UP,
         GameAction.LOOK_UP,
         GameAction.LOOK_DOWN,
+
         GameAction.JUMP,
+        GameAction.JUMP,
+
         GameAction.STOP
     )
 
@@ -54,7 +67,7 @@ class MainActivity : ComponentActivity() {
                 "Фраз: ${phrases.total()}\n" +
                 "Управление: ${if (success) "выполнено" else "ошибка"}"
 
-            handler.postDelayed(this, 1800)
+            handler.postDelayed(this, 1400)
         }
     }
 
