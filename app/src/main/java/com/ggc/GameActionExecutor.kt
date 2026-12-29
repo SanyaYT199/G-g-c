@@ -1,30 +1,41 @@
 
 package com.ggc
 
+import android.os.Handler
+import android.os.Looper
+
 class GameActionExecutor(
     private val controller: GameController,
     private val screenWidth: Int,
     private val screenHeight: Int
 ) {
+    private val handler = Handler(Looper.getMainLooper())
+
     private fun x(r: Float) = screenWidth * r
     private fun y(r: Float) = screenHeight * r
 
     fun execute(action: GameAction): Boolean {
         return when (action) {
+
             GameAction.LOOK_AROUND -> {
-                controller.releaseJoystick()
-                controller.swipe(x(0.75f), y(0.55f), x(0.90f), y(0.55f), 700)
+                controller.swipe(
+                    x(0.75f), y(0.55f),
+                    x(0.90f), y(0.55f),
+                    500
+                )
             }
 
             GameAction.MOVE_FORWARD -> move(0f, -0.12f)
             GameAction.MOVE_BACKWARD -> move(0f, 0.12f)
-            GameAction.MOVE_LEFT -> move(-0.12f, 0f)
-            GameAction.MOVE_RIGHT -> move(0.12f, 0f)
 
-            GameAction.MOVE_FORWARD_LEFT -> move(-0.09f, -0.09f)
-            GameAction.MOVE_FORWARD_RIGHT -> move(0.09f, -0.09f)
-            GameAction.MOVE_BACKWARD_LEFT -> move(-0.09f, 0.09f)
-            GameAction.MOVE_BACKWARD_RIGHT -> move(0.09f, 0.09f)
+            GameAction.MOVE_LEFT,
+            GameAction.MOVE_FORWARD_LEFT -> turnThenMove(true, false)
+
+            GameAction.MOVE_RIGHT,
+            GameAction.MOVE_FORWARD_RIGHT -> turnThenMove(false, false)
+
+            GameAction.MOVE_BACKWARD_LEFT -> turnThenMove(true, true)
+            GameAction.MOVE_BACKWARD_RIGHT -> turnThenMove(false, true)
 
             GameAction.JUMP -> {
                 controller.releaseJoystick()
@@ -40,6 +51,36 @@ class GameActionExecutor(
             GameAction.CHAT,
             GameAction.INTERACT -> false
         }
+    }
+
+    private fun turnThenMove(
+        left: Boolean,
+        backward: Boolean
+    ): Boolean {
+        controller.releaseJoystick()
+
+        val startX = if (left) 0.90f else 0.75f
+        val endX = if (left) 0.75f else 0.90f
+
+        val accepted = controller.swipe(
+            x(startX),
+            y(0.55f),
+            x(endX),
+            y(0.55f),
+            400
+        )
+
+        if (!accepted) return false
+
+        handler.postDelayed({
+            if (backward) {
+                move(0f, 0.12f)
+            } else {
+                move(0f, -0.12f)
+            }
+        }, 500)
+
+        return true
     }
 
     private fun move(dx: Float, dy: Float): Boolean {
