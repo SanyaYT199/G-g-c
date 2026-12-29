@@ -1,8 +1,8 @@
+
 package com.ggc
 
 import android.os.Handler
 import android.os.Looper
-import kotlin.random.Random
 
 class GameActionExecutor(
     private val controller: GameController,
@@ -34,13 +34,18 @@ class GameActionExecutor(
             GameAction.MOVE_BACKWARD -> move(0f, 0.12f)
 
             GameAction.MOVE_LEFT,
-            GameAction.MOVE_FORWARD_LEFT -> turnThenMove(true, false)
+            GameAction.MOVE_FORWARD_LEFT ->
+                turnThenMove(true, false)
 
             GameAction.MOVE_RIGHT,
-            GameAction.MOVE_FORWARD_RIGHT -> turnThenMove(false, false)
+            GameAction.MOVE_FORWARD_RIGHT ->
+                turnThenMove(false, false)
 
-            GameAction.MOVE_BACKWARD_LEFT -> turnThenMove(true, true)
-            GameAction.MOVE_BACKWARD_RIGHT -> turnThenMove(false, true)
+            GameAction.MOVE_BACKWARD_LEFT ->
+                turnThenMove(true, true)
+
+            GameAction.MOVE_BACKWARD_RIGHT ->
+                turnThenMove(false, true)
 
             GameAction.JUMP -> jump()
 
@@ -52,9 +57,19 @@ class GameActionExecutor(
                 true
             }
 
-            GameAction.OPEN_BUILD_MENU -> openBuildMenu()
+            GameAction.OPEN_BUILD_MENU -> {
+                controller.releaseJoystick()
+                handler.postDelayed({
+                    controller.tap(
+                        x(326f / 1080f),
+                        y(1557f / 2400f)
+                    )
+                }, 150)
+                true
+            }
 
-            GameAction.PLACE_BLOCK -> placeBlock()
+            // Пока не нажимаем случайные ячейки меню.
+            GameAction.PLACE_BLOCK -> false
 
             GameAction.STOP,
             GameAction.WAIT -> {
@@ -64,27 +79,6 @@ class GameActionExecutor(
 
             GameAction.CHAT -> false
         }
-    }
-
-    private fun openBuildMenu(): Boolean {
-        controller.releaseJoystick()
-
-        return controller.tap(
-            x(326f / 1080f),
-            y(1557f / 2400f)
-        )
-    }
-
-    private fun placeBlock(): Boolean {
-        controller.releaseJoystick()
-
-        val blockX = Random.nextFloat() * 0.55f + 0.025f
-        val blockY = Random.nextFloat() * 0.70f + 0.15f
-
-        return controller.tap(
-            x(blockX),
-            y(blockY)
-        )
     }
 
     private fun jump(): Boolean {
@@ -123,17 +117,14 @@ class GameActionExecutor(
         left: Boolean,
         backward: Boolean
     ): Boolean {
-
         controller.releaseJoystick()
 
         val startX = if (left) 0.90f else 0.75f
         val endX = if (left) 0.75f else 0.90f
 
         val accepted = controller.swipe(
-            x(startX),
-            y(0.55f),
-            x(endX),
-            y(0.55f),
+            x(startX), y(0.55f),
+            x(endX), y(0.55f),
             400
         )
 
