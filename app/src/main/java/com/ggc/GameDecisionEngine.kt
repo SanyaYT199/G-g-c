@@ -1,3 +1,4 @@
+
 package com.ggc
 
 enum class GameAction {
@@ -32,6 +33,14 @@ data class GameObservation(
     val screenshotBase64: String? = null
 )
 
+data class BlockSelection(
+    val column: Int,
+    val row: Int
+) {
+    val index: Int
+        get() = row * 8 + column
+}
+
 class GameDecisionEngine {
 
     fun decide(observation: GameObservation): GameAction {
@@ -44,5 +53,14 @@ class GameDecisionEngine {
         }
 
         return GameAction.MOVE_FORWARD
+    }
+
+    fun selectBlock(index: Int): BlockSelection? {
+        if (index !in 0..39) return null
+
+        return BlockSelection(
+            column = index % 8,
+            row = index / 8
+        )
     }
 }
