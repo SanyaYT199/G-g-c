@@ -45,7 +45,7 @@ class GameActionExecutor(
                 controller.releaseJoystick()
                 handler.postDelayed({
                     controller.tap(x(0.86f), y(0.30f))
-                }, 150)
+                }, 200)
                 true
             }
 
@@ -56,7 +56,7 @@ class GameActionExecutor(
                         x(326f / 1080f),
                         y(1557f / 2400f)
                     )
-                }, 150)
+                }, 200)
                 true
             }
 
@@ -100,10 +100,52 @@ class GameActionExecutor(
     private fun lookAround(): Boolean {
         controller.releaseJoystick()
 
-        return controller.swipe(
-            x(0.75f), y(0.55f),
-            x(0.90f), y(0.55f), 500
-        )
+        handler.postDelayed({
+            controller.swipe(
+                x(0.72f), y(0.52f),
+                x(0.94f), y(0.52f),
+                700
+            )
+        }, 180)
+
+        return true
+    }
+
+    private fun lookVertical(up: Boolean): Boolean {
+        controller.releaseJoystick()
+
+        handler.postDelayed({
+            if (up) {
+                controller.swipe(
+                    x(0.84f), y(0.72f),
+                    x(0.84f), y(0.40f),
+                    650
+                )
+            } else {
+                controller.swipe(
+                    x(0.84f), y(0.40f),
+                    x(0.84f), y(0.72f),
+                    650
+                )
+            }
+        }, 180)
+
+        return true
+    }
+
+    private fun jump(): Boolean {
+        controller.releaseJoystick()
+
+        // Примерно 5,5 см от правого нижнего края.
+        val margin = 5.5f * 160f / 2.54f * density
+        val jumpX = (screenWidth - margin).coerceIn(0f, screenWidth.toFloat())
+        val jumpY = (screenHeight - margin).coerceIn(0f, screenHeight.toFloat())
+
+        handler.postDelayed({
+            controller.press(jumpX, jumpY, 250L)
+        }, 180)
+
+        return true
     }
 
     fun selectBlock(index: Int): Boolean {
@@ -136,53 +178,22 @@ class GameActionExecutor(
         return true
     }
 
-    private fun jump(): Boolean {
-        controller.releaseJoystick()
-
-        val margin = 5.5f * density * resourcesScale()
-        val jumpX = screenWidth - margin
-        val jumpY = screenHeight - margin
-
-        handler.postDelayed({
-            controller.tap(jumpX, jumpY)
-        }, 100)
-
-        return true
-    }
-
-    private fun resourcesScale(): Float = 1f
-
-    private fun lookVertical(up: Boolean): Boolean {
-        controller.releaseJoystick()
-
-        return if (up) {
-            controller.swipe(
-                x(0.82f), y(0.70f),
-                x(0.82f), y(0.45f), 400
-            )
-        } else {
-            controller.swipe(
-                x(0.82f), y(0.45f),
-                x(0.82f), y(0.70f), 400
-            )
-        }
-    }
-
     private fun turnThenMove(
         left: Boolean,
         backward: Boolean
     ): Boolean {
         controller.releaseJoystick()
 
-        val startX = if (left) 0.90f else 0.75f
-        val endX = if (left) 0.75f else 0.90f
+        val startX = if (left) 0.92f else 0.72f
+        val endX = if (left) 0.72f else 0.92f
 
-        val accepted = controller.swipe(
-            x(startX), y(0.55f),
-            x(endX), y(0.55f), 400
-        )
-
-        if (!accepted) return false
+        handler.postDelayed({
+            controller.swipe(
+                x(startX), y(0.52f),
+                x(endX), y(0.52f),
+                650
+            )
+        }, 150)
 
         handler.postDelayed({
             if (backward) {
@@ -190,7 +201,7 @@ class GameActionExecutor(
             } else {
                 move(0f, -0.12f)
             }
-        }, 500)
+        }, 900)
 
         return true
     }
