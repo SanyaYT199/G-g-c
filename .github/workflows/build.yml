@@ -1,4 +1,3 @@
-
 name: Build G-G-C APK
 
 on:
@@ -33,10 +32,20 @@ jobs:
       - name: Create Gradle Wrapper
         run: gradle wrapper --gradle-version 8.11.1
 
-      - name: Build APK
+      - name: Build APK and save log
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace assembleDebug
+          set +e
+          ./gradlew --no-daemon --stacktrace --info assembleDebug 2>&1 | tee build-error.log
+          BUILD_EXIT=${PIPESTATUS[0]}
+          exit "$BUILD_EXIT"
+
+      - name: Upload build error log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: G-G-C-Build-Log
+          path: build-error.log
+          if-no-files-found: ignore
 
       - name: Upload APK
         if: success()
