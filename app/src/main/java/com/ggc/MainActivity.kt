@@ -28,29 +28,26 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var running = false
 
-    // Повышенная вероятность поворотов и осмотра
+    private var actionsSinceBuild = 0
+    private var buildPending = false
+
     private val movementActions = listOf(
         GameAction.MOVE_FORWARD,
         GameAction.MOVE_FORWARD,
         GameAction.MOVE_FORWARD,
         GameAction.MOVE_BACKWARD,
-
         GameAction.MOVE_LEFT,
         GameAction.MOVE_LEFT,
         GameAction.MOVE_RIGHT,
         GameAction.MOVE_RIGHT,
-
         GameAction.LOOK_AROUND,
         GameAction.LOOK_AROUND,
         GameAction.LOOK_AROUND,
-
         GameAction.LOOK_UP,
         GameAction.LOOK_UP,
         GameAction.LOOK_DOWN,
-
         GameAction.JUMP,
         GameAction.JUMP,
-
         GameAction.STOP
     )
 
@@ -58,14 +55,48 @@ class MainActivity : ComponentActivity() {
         override fun run() {
             if (!running) return
 
-            val action = movementActions.random()
-            val success = actionExecutor?.execute(action) ?: false
+            val executor = actionExecutor
 
-            statusText.text =
-                "Гоша самостоятельно действует\n" +
-                "Действие: $action\n" +
-                "Фраз: ${phrases.total()}\n" +
-                "Управление: ${if (success) "выполнено" else "ошибка"}"
+            if (executor == null) {
+                handler.postDelayed(this, 1400)
+                return
+            }
+
+            if (buildPending) {
+                val blockIndex = Random.nextInt(0, 40)
+                val success = executor.selectBlock(blockIndex)
+
+                buildPending = false
+
+                statusText.text =
+                    "Гоша выбирает блок\n" +
+                    "Ячейка: ${blockIndex + 1} из 40\n" +
+                    "Управление: ${if (success) "выполнено" else "ошибка"}"
+
+            } else if (actionsSinceBuild >= 20) {
+                val success = executor.execute(
+                    GameAction.OPEN_BUILD_MENU
+                )
+
+                actionsSinceBuild = 0
+                buildPending = true
+
+                statusText.text =
+                    "Гоша открывает строительство\n" +
+                    "Управление: ${if (success) "выполнено" else "ошибка"}"
+
+            } else {
+                val action = movementActions.random()
+                val success = executor.execute(action)
+
+                actionsSinceBuild++
+
+                statusText.text =
+                    "Гоша самостоятельно действует\n" +
+                    "Действие: $action\n" +
+                    "Фраз: ${phrases.total()}\n" +
+                    "Управление: ${if (success) "выполнено" else "ошибка"}"
+            }
 
             handler.postDelayed(this, 1400)
         }
@@ -172,6 +203,8 @@ class MainActivity : ComponentActivity() {
             metrics.heightPixels
         )
 
+        actionsSinceBuild = 0
+        buildPending = false
         running = true
 
         startButton.isEnabled = false
@@ -198,6 +231,7 @@ class MainActivity : ComponentActivity() {
 
         actionExecutor = null
         accessibility = null
+        buildPending = false
 
         statusText.text = "Гоша остановлен"
 
