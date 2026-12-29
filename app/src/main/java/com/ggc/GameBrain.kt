@@ -1,3 +1,4 @@
+
 package com.ggc
 
 import android.os.Handler
@@ -5,10 +6,11 @@ import android.os.Looper
 import java.util.concurrent.Executors
 
 class GameBrain(
-    serverUrl: String
+    serverUrl: String,
+    apiKey: String
 ) {
 
-    private val api = GoshaApiClient(serverUrl)
+    private val api = GoshaApiClient(serverUrl, apiKey)
     private val parser = GameCommandParser()
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -33,7 +35,7 @@ class GameBrain(
 
                 if (response == null) {
                     mainHandler.post {
-                        onError("Не удалось связаться с сервером Гоши")
+                        onError("Не удалось связаться с сервером Гоши. Проверь подключение и API-ключ.")
                     }
                     return@execute
                 }
