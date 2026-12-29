@@ -1,8 +1,8 @@
-
 package com.ggc
 
 import android.os.Handler
 import android.os.Looper
+import kotlin.random.Random
 
 class GameActionExecutor(
     private val controller: GameController,
@@ -20,7 +20,6 @@ class GameActionExecutor(
 
             GameAction.LOOK_AROUND -> {
                 controller.releaseJoystick()
-
                 controller.swipe(
                     x(0.75f), y(0.55f),
                     x(0.90f), y(0.55f),
@@ -53,6 +52,10 @@ class GameActionExecutor(
                 true
             }
 
+            GameAction.OPEN_BUILD_MENU -> openBuildMenu()
+
+            GameAction.PLACE_BLOCK -> placeBlock()
+
             GameAction.STOP,
             GameAction.WAIT -> {
                 controller.releaseJoystick()
@@ -61,6 +64,27 @@ class GameActionExecutor(
 
             GameAction.CHAT -> false
         }
+    }
+
+    private fun openBuildMenu(): Boolean {
+        controller.releaseJoystick()
+
+        return controller.tap(
+            x(326f / 1080f),
+            y(1557f / 2400f)
+        )
+    }
+
+    private fun placeBlock(): Boolean {
+        controller.releaseJoystick()
+
+        val blockX = Random.nextFloat() * 0.55f + 0.025f
+        val blockY = Random.nextFloat() * 0.70f + 0.15f
+
+        return controller.tap(
+            x(blockX),
+            y(blockY)
+        )
     }
 
     private fun jump(): Boolean {
@@ -127,7 +151,6 @@ class GameActionExecutor(
     }
 
     private fun move(dx: Float, dy: Float): Boolean {
-
         val centerX = x(0.14f)
         val centerY = y(0.78f)
 
