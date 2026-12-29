@@ -17,14 +17,21 @@ class GameActionExecutor(
     fun execute(action: GameAction): Boolean {
         return when (action) {
 
-            GameAction.LOOK_AROUND -> controller.swipe(
-                x(0.75f), y(0.55f),
-                x(0.90f), y(0.55f), 500
-            )
+            // Поворот камеры
+            GameAction.LOOK_AROUND -> {
+                controller.releaseJoystick()
+                controller.swipe(
+                    x(0.75f), y(0.55f),
+                    x(0.90f), y(0.55f),
+                    500
+                )
+            }
 
+            // Взгляд вверх и вниз
             GameAction.LOOK_UP -> lookVertical(true)
             GameAction.LOOK_DOWN -> lookVertical(false)
 
+            // Передвижение
             GameAction.MOVE_FORWARD -> move(0f, -0.12f)
             GameAction.MOVE_BACKWARD -> move(0f, 0.12f)
 
@@ -37,19 +44,27 @@ class GameActionExecutor(
             GameAction.MOVE_BACKWARD_LEFT -> turnThenMove(true, true)
             GameAction.MOVE_BACKWARD_RIGHT -> turnThenMove(false, true)
 
+            // Прыжок
             GameAction.JUMP -> {
                 controller.releaseJoystick()
                 controller.tap(x(0.91f), y(0.78f))
             }
 
+            // Подобрать или отпустить предмет
+            GameAction.INTERACT -> {
+                controller.releaseJoystick()
+                controller.tap(x(0.86f), y(0.30f))
+            }
+
+            // Остановка
             GameAction.STOP,
             GameAction.WAIT -> {
                 controller.releaseJoystick()
                 true
             }
 
-            GameAction.CHAT,
-            GameAction.INTERACT -> false
+            // Чат обрабатывается отдельно
+            GameAction.CHAT -> false
         }
     }
 
@@ -59,12 +74,14 @@ class GameActionExecutor(
         return if (up) {
             controller.swipe(
                 x(0.82f), y(0.70f),
-                x(0.82f), y(0.45f), 400
+                x(0.82f), y(0.45f),
+                400
             )
         } else {
             controller.swipe(
                 x(0.82f), y(0.45f),
-                x(0.82f), y(0.70f), 400
+                x(0.82f), y(0.70f),
+                400
             )
         }
     }
@@ -79,15 +96,21 @@ class GameActionExecutor(
         val endX = if (left) 0.75f else 0.90f
 
         val accepted = controller.swipe(
-            x(startX), y(0.55f),
-            x(endX), y(0.55f), 400
+            x(startX),
+            y(0.55f),
+            x(endX),
+            y(0.55f),
+            400
         )
 
         if (!accepted) return false
 
         handler.postDelayed({
-            if (backward) move(0f, 0.12f)
-            else move(0f, -0.12f)
+            if (backward) {
+                move(0f, 0.12f)
+            } else {
+                move(0f, -0.12f)
+            }
         }, 500)
 
         return true
