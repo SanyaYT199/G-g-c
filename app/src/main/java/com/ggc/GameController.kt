@@ -76,7 +76,11 @@ class GameController(
         service.stopVehicleHold()
     }
 
+    fun enterVehicle(): Boolean {
+        return tap(2230f, 1280f)
+    }
+
     fun honk(): Boolean {
-        return service.tap(2030f, 1460f)
+        return tap(2030f, 1460f)
     }
 }
