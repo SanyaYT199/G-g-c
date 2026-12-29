@@ -1,4 +1,7 @@
+
 package com.ggc
+
+import android.util.Base64
 
 enum class GameAction {
     LOOK_AROUND,
@@ -15,7 +18,8 @@ enum class GameAction {
 data class GameObservation(
     val visibleText: List<String> = emptyList(),
     val playerDetected: Boolean = false,
-    val gameLoaded: Boolean = false
+    val gameLoaded: Boolean = false,
+    val screenshotBase64: String? = null
 )
 
 class GameDecisionEngine {
