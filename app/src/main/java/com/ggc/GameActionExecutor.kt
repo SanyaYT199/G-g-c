@@ -8,7 +8,7 @@ class GameActionExecutor(
     private val controller: GameController,
     private val screenWidth: Int,
     private val screenHeight: Int,
-    private val density: Float
+    private val density: Float = 1f
 ) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -87,15 +87,12 @@ class GameActionExecutor(
         val column = index % 8
         val row = index / 8
 
-        // Отступы меню: 1 см слева и 5 см сверху.
         val left = 10f * density
         val top = 50f * density
 
-        // Размер меню — 60% экрана.
         val menuWidth = screenWidth * 0.60f
         val menuHeight = screenHeight * 0.60f
 
-        // Верхняя панель занимает 5% высоты меню.
         val gridTop = top + menuHeight * 0.05f
         val gridHeight = menuHeight * 0.95f
 
