@@ -2,49 +2,55 @@ package com.ggc
 
 import android.app.Activity
 import android.os.Bundle
-import android.content.ComponentName
 import android.content.Intent
-import android.provider.Settings
-import android.graphics.Color
-import android.view.Gravity
+import android.media.projection.MediaProjectionManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.view.Gravity
+import android.graphics.Color
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
 
-    private fun isServiceEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
+    private val capturePermission =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
 
-        val component = ComponentName(
-            this,
-            GGCAccessibilityService::class.java
-        ).flattenToString()
+            if (result.resultCode == RESULT_OK && result.data != null) {
+                val serviceIntent = Intent(
+                    this,
+                    ScreenCaptureService::class.java
+                ).apply {
+                    putExtra(
+                        ScreenCaptureService.EXTRA_RESULT_CODE,
+                        result.resultCode
+                    )
+                    putExtra(
+                        ScreenCaptureService.EXTRA_RESULT_DATA,
+                        result.data
+                    )
+                }
 
-        return enabled.split(":").any {
-            it.equals(component, ignoreCase = true)
+                ContextCompat.startForegroundService(
+                    this,
+                    serviceIntent
+                )
+
+                status.text = "Запрос захвата отправлен"
+            } else {
+                status.text = "Разрешение на захват не получено"
+            }
         }
-    }
-
-    private fun updateStatus() {
-        if (isServiceEnabled()) {
-            status.text = "Управление экраном: подключено"
-            status.setTextColor(Color.GREEN)
-        } else {
-            status.text = "Управление экраном: выключено"
-            status.setTextColor(Color.RED)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val root = LinearLayout(this).apply {
+        val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(32, 32, 32, 32)
@@ -58,55 +64,47 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        val subtitle = TextView(this).apply {
-            text = "Gosha Game Controller"
-            textSize = 15f
+        status = TextView(this).apply {
+            text = "Ожидание запуска"
+            textSize = 17f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
         }
 
-        status = TextView(this).apply {
-            textSize = 17f
-            gravity = Gravity.CENTER
-        }
+        val startButton = Button(this).apply {
+            text = "РАЗРЕШИТЬ ЗАХВАТ ЭКРАНА"
 
-        val button = Button(this).apply {
-            text = "НАСТРОИТЬ УПРАВЛЕНИЕ"
             setOnClickListener {
-                startActivity(
-                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                val manager = getSystemService(
+                    MEDIA_PROJECTION_SERVICE
+                ) as MediaProjectionManager
+
+                capturePermission.launch(
+                    manager.createScreenCaptureIntent()
                 )
             }
         }
 
-        root.addView(title)
-        root.addView(subtitle)
+        val stopButton = Button(this).apply {
+            text = "ОСТАНОВИТЬ ЗАХВАТ"
 
-        root.addView(
-            status,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                70
-            )
-        )
+            setOnClickListener {
+                stopService(
+                    Intent(
+                        this@MainActivity,
+                        ScreenCaptureService::class.java
+                    )
+                )
 
-        root.addView(
-            button,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                60
-            )
-        )
-
-        setContentView(root)
-        updateStatus()
-    }
-
-    override fun onResume() {
-        super.onResume()
-
-        if (::status.isInitialized) {
-            updateStatus()
+                status.text = "Захват остановлен"
+            }
         }
+
+        layout.addView(title)
+        layout.addView(status)
+        layout.addView(startButton)
+        layout.addView(stopButton)
+
+        setContentView(layout)
     }
 }
