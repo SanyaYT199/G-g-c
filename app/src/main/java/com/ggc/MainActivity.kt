@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
     private var enteringVehicle = false
     private var actionsSinceBuild = 0
     private var buildPending = false
+    private var actionsSinceLook = 0
+    private var lastMovementAction: GameAction? = null
 
     private val movementActions = listOf(
         GameAction.MOVE_FORWARD,
@@ -41,10 +43,9 @@ class MainActivity : ComponentActivity() {
         GameAction.MOVE_BACKWARD,
         GameAction.MOVE_LEFT,
         GameAction.MOVE_RIGHT,
-        GameAction.LOOK_AROUND,
-        GameAction.LOOK_AROUND,
-        GameAction.LOOK_UP,
-        GameAction.LOOK_DOWN,
+        GameAction.MOVE_FORWARD_LEFT,
+        GameAction.MOVE_FORWARD_RIGHT,
+        GameAction.JUMP,
         GameAction.JUMP,
         GameAction.STOP
     )
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
             if (enteringVehicle) {
                 statusText.text = "Гоша садится в транспорт..."
+
             } else if (vehicleMode) {
                 val action = vehicleActions.random()
                 val success = executor.execute(action)
@@ -108,10 +110,33 @@ class MainActivity : ComponentActivity() {
                     "Управление: ${if (success) "выполнено" else "ошибка"}"
 
             } else {
-                val action = movementActions.random()
-                val success = executor.execute(action)
+                val action = if (actionsSinceLook >= 2) {
+                    actionsSinceLook = 0
 
-                actionsSinceBuild++
+                    listOf(
+                        GameAction.LOOK_AROUND,
+                        GameAction.LOOK_AROUND,
+                        GameAction.LOOK_UP,
+                        GameAction.LOOK_DOWN
+                    ).random()
+                } else {
+                    actionsSinceLook++
+                    movementActions
+                        .filter { it != lastMovementAction }
+                        .random()
+                }
+
+                if (action !in listOf(
+                        GameAction.LOOK_AROUND,
+                        GameAction.LOOK_UP,
+                        GameAction.LOOK_DOWN
+                    )
+                ) {
+                    lastMovementAction = action
+                    actionsSinceBuild++
+                }
+
+                val success = executor.execute(action)
 
                 statusText.text =
                     "Гоша самостоятельно действует\n" +
@@ -267,6 +292,8 @@ class MainActivity : ComponentActivity() {
         )
 
         actionsSinceBuild = 0
+        actionsSinceLook = 0
+        lastMovementAction = null
         buildPending = false
         vehicleMode = false
         enteringVehicle = false
