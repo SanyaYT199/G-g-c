@@ -3,6 +3,9 @@ package com.ggc
 
 enum class GameAction {
     LOOK_AROUND,
+    LOOK_UP,
+    LOOK_DOWN,
+
     MOVE_FORWARD,
     MOVE_BACKWARD,
     MOVE_LEFT,
@@ -11,6 +14,7 @@ enum class GameAction {
     MOVE_FORWARD_RIGHT,
     MOVE_BACKWARD_LEFT,
     MOVE_BACKWARD_RIGHT,
+
     JUMP,
     STOP,
     CHAT,
