@@ -6,24 +6,30 @@ class GameActionExecutor(
     private val screenWidth: Int,
     private val screenHeight: Int
 ) {
-    private fun x(ratio: Float) = screenWidth * ratio
-    private fun y(ratio: Float) = screenHeight * ratio
+    private fun x(r: Float) = screenWidth * r
+    private fun y(r: Float) = screenHeight * r
 
     fun execute(action: GameAction): Boolean {
         return when (action) {
             GameAction.LOOK_AROUND -> {
                 controller.releaseJoystick()
-                controller.swipe(
-                    x(0.75f), y(0.55f),
-                    x(0.90f), y(0.55f),
-                    700
-                )
+                controller.swipe(x(0.75f), y(0.55f), x(0.90f), y(0.55f), 700)
             }
 
             GameAction.MOVE_FORWARD -> move(0f, -0.12f)
             GameAction.MOVE_BACKWARD -> move(0f, 0.12f)
             GameAction.MOVE_LEFT -> move(-0.12f, 0f)
             GameAction.MOVE_RIGHT -> move(0.12f, 0f)
+
+            GameAction.MOVE_FORWARD_LEFT -> move(-0.09f, -0.09f)
+            GameAction.MOVE_FORWARD_RIGHT -> move(0.09f, -0.09f)
+            GameAction.MOVE_BACKWARD_LEFT -> move(-0.09f, 0.09f)
+            GameAction.MOVE_BACKWARD_RIGHT -> move(0.09f, 0.09f)
+
+            GameAction.JUMP -> {
+                controller.releaseJoystick()
+                controller.tap(x(0.91f), y(0.78f))
+            }
 
             GameAction.STOP,
             GameAction.WAIT -> {
