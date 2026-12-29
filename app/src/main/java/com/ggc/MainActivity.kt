@@ -2,63 +2,43 @@
 package com.ggc
 
 import android.app.Activity
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
+import android.content.Context
 import android.content.Intent
-import android.provider.Settings
 import android.media.projection.MediaProjectionManager
+import android.os.Bundle
+import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.view.Gravity
-import android.graphics.Color
-import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import java.util.concurrent.atomic.AtomicBoolean
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
-    private lateinit var status: TextView
-    private lateinit var recognizedText: TextView
+    private lateinit var statusText: TextView
+    private lateinit var startButton: Button
+    private lateinit var stopButton: Button
+
     private lateinit var vision: GameVision
 
-    private val handler = Handler(Looper.getMainLooper())
     private val frameBusy = AtomicBoolean(false)
 
-    @Volatile
-    private var lastFrameTime = 0L
-
-    private val capturePermission =
+    private val screenCaptureLauncher =
         registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
 
-            if (result.resultCode == RESULT_OK && result.data != null) {
-                val serviceIntent = Intent(
-                    this,
-                    ScreenCaptureService::class.java
-                ).apply {
-                    putExtra(
-                        ScreenCaptureService.EXTRA_RESULT_CODE,
-                        result.resultCode
-                    )
-                    putExtra(
-                        ScreenCaptureService.EXTRA_RESULT_DATA,
-                        result.data
-                    )
-                }
-
-                ContextCompat.startForegroundService(
-                    this,
-                    serviceIntent
+            if (result.resultCode == Activity.RESULT_OK &&
+                result.data != null
+            ) {
+                startScreenCapture(
+                    result.resultCode,
+                    result.data!!
                 )
-
-                status.text = "Захват экрана запущен"
             } else {
-                status.text = "Разрешение не получено"
+                statusText.text = "Разрешение на захват экрана отклонено"
             }
         }
 
@@ -67,130 +47,189 @@ class MainActivity : Activity() {
 
         vision = GameVision()
 
+        createInterface()
+    }
+
+    private fun createInterface() {
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(28, 28, 28, 28)
-            setBackgroundColor(Color.rgb(18, 20, 28))
+            setPadding(32, 32, 32, 32)
         }
 
         val title = TextView(this).apply {
             text = "G-G-C"
-            textSize = 34f
-            setTextColor(Color.WHITE)
+            textSize = 30f
             gravity = Gravity.CENTER
         }
 
-        status = TextView(this).apply {
-            text = "Гоша ожидает запуска"
+        statusText = TextView(this).apply {
+            text = "Гоша готов к работе"
             textSize = 17f
-            setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
+            setPadding(0, 30, 0, 30)
         }
 
-        recognizedText = TextView(this).apply {
-            text = "Распознанный текст появится здесь"
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
-
-        val accessibilityButton = Button(this).apply {
-            text = "ВКЛЮЧИТЬ УПРАВЛЕНИЕ"
-
+        startButton = Button(this).apply {
+            text = "Начать анализ экрана"
             setOnClickListener {
-                startActivity(
-                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                )
+                requestScreenCapture()
             }
         }
 
-        val startButton = Button(this).apply {
-            text = "ЗАПУСТИТЬ ЗАХВАТ ЭКРАНА"
-
+        stopButton = Button(this).apply {
+            text = "Остановить"
+            isEnabled = false
             setOnClickListener {
-                ScreenCaptureService.onFrameReceived =
-                    { bitmap -> processFrame(bitmap) }
-
-                val manager = getSystemService(
-                    MEDIA_PROJECTION_SERVICE
-                ) as MediaProjectionManager
-
-                capturePermission.launch(
-                    manager.createScreenCaptureIntent()
-                )
-            }
-        }
-
-        val stopButton = Button(this).apply {
-            text = "ОСТАНОВИТЬ ЗАХВАТ"
-
-            setOnClickListener {
-                ScreenCaptureService.onFrameReceived = null
-
-                stopService(
-                    Intent(
-                        this@MainActivity,
-                        ScreenCaptureService::class.java
-                    )
-                )
-
-                status.text = "Захват остановлен"
+                stopScreenCapture()
             }
         }
 
         layout.addView(title)
-        layout.addView(status)
-        layout.addView(accessibilityButton)
+        layout.addView(statusText)
         layout.addView(startButton)
         layout.addView(stopButton)
-        layout.addView(recognizedText)
 
         setContentView(layout)
     }
 
-    private fun processFrame(bitmap: Bitmap) {
-        val now = SystemClock.elapsedRealtime()
+    private fun requestScreenCapture() {
 
-        if (now - lastFrameTime < 1200 ||
-            !frameBusy.compareAndSet(false, true)
-        ) {
+        val manager = getSystemService(
+            Context.MEDIA_PROJECTION_SERVICE
+        ) as MediaProjectionManager
+
+        screenCaptureLauncher.launch(
+            manager.createScreenCaptureIntent()
+        )
+    }
+
+    private fun startScreenCapture(
+        resultCode: Int,
+        data: Intent
+    ) {
+
+        val serviceIntent = Intent(
+            this,
+            ScreenCaptureService::class.java
+        ).apply {
+            putExtra(
+                ScreenCaptureService.EXTRA_RESULT_CODE,
+                resultCode
+            )
+
+            putExtra(
+                ScreenCaptureService.EXTRA_RESULT_DATA,
+                data
+            )
+        }
+
+        try {
+            ScreenCaptureService.onFrameReceived = { bitmap ->
+                processFrame(bitmap)
+            }
+
+            ContextCompat.startForegroundService(
+                this,
+                serviceIntent
+            )
+
+            statusText.text = "Захват экрана активен"
+            startButton.isEnabled = false
+            stopButton.isEnabled = true
+
+        } catch (error: Exception) {
+
+            ScreenCaptureService.onFrameReceived = null
+
+            statusText.text =
+                "Ошибка запуска: ${error.message}"
+
+        }
+    }
+
+    private fun processFrame(
+        bitmap: android.graphics.Bitmap
+    ) {
+
+        if (!frameBusy.compareAndSet(false, true)) {
             bitmap.recycle()
             return
         }
 
-        lastFrameTime = now
+        try {
 
-        vision.analyze(
-            bitmap,
-            onResult = { result ->
-                handler.post {
-                    if (!isFinishing && !isDestroyed) {
-                        status.text = "Гоша видит экран"
+            vision.analyze(
+                bitmap,
 
-                        recognizedText.text =
-                            if (result.recognizedText.isBlank()) {
-                                "Текст на экране не обнаружен"
-                            } else {
-                                result.recognizedText
-                            }
+                onResult = { result ->
+
+                    if (!bitmap.isRecycled) {
+                        bitmap.recycle()
                     }
 
-                    bitmap.recycle()
                     frameBusy.set(false)
-                }
-            },
-            onError = {
-                handler.post {
-                    status.text = "Ошибка распознавания"
-                    bitmap.recycle()
+
+                    runOnUiThread {
+                        statusText.text =
+                            "Экран проанализирован\n" +
+                            "Размер: ${result.screenInfo.width} x " +
+                            "${result.screenInfo.height}\n" +
+                            "Яркость: ${result.screenInfo.averageBrightness}\n" +
+                            "Распознанный текст:\n" +
+                            result.recognizedText.take(500)
+                    }
+                },
+
+                onError = { error ->
+
+                    if (!bitmap.isRecycled) {
+                        bitmap.recycle()
+                    }
+
                     frameBusy.set(false)
+
+                    runOnUiThread {
+                        statusText.text =
+                            "Ошибка распознавания: ${error.message}"
+                    }
                 }
+            )
+
+        } catch (error: Exception) {
+
+            if (!bitmap.isRecycled) {
+                bitmap.recycle()
             }
+
+            frameBusy.set(false)
+
+            runOnUiThread {
+                statusText.text =
+                    "Ошибка анализа: ${error.message}"
+            }
+        }
+    }
+
+    private fun stopScreenCapture() {
+
+        ScreenCaptureService.onFrameReceived = null
+
+        stopService(
+            Intent(this, ScreenCaptureService::class.java)
         )
+
+        frameBusy.set(false)
+
+        statusText.text = "Захват экрана остановлен"
+
+        startButton.isEnabled = true
+        stopButton.isEnabled = false
     }
 
     override fun onDestroy() {
+
         ScreenCaptureService.onFrameReceived = null
 
         stopService(
@@ -198,6 +237,7 @@ class MainActivity : Activity() {
         )
 
         vision.close()
+
         super.onDestroy()
     }
 }
