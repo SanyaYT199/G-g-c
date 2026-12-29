@@ -2,6 +2,9 @@ package com.ggc
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.ComponentName
+import android.content.Intent
+import android.provider.Settings
 import android.graphics.Color
 import android.view.Gravity
 import android.widget.Button
@@ -11,7 +14,32 @@ import android.widget.TextView
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
-    private var running = false
+
+    private fun isServiceEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+
+        val component = ComponentName(
+            this,
+            GGCAccessibilityService::class.java
+        ).flattenToString()
+
+        return enabled.split(":").any {
+            it.equals(component, ignoreCase = true)
+        }
+    }
+
+    private fun updateStatus() {
+        if (isServiceEnabled()) {
+            status.text = "Управление экраном: подключено"
+            status.setTextColor(Color.GREEN)
+        } else {
+            status.text = "Управление экраном: выключено"
+            status.setTextColor(Color.RED)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,43 +66,47 @@ class MainActivity : Activity() {
         }
 
         status = TextView(this).apply {
-            text = "Статус: выключен"
-            textSize = 18f
-            setTextColor(Color.rgb(255, 100, 100))
+            textSize = 17f
             gravity = Gravity.CENTER
         }
 
         val button = Button(this).apply {
-            text = "ЗАПУСТИТЬ ГОШУ"
+            text = "НАСТРОИТЬ УПРАВЛЕНИЕ"
             setOnClickListener {
-                running = !running
-
-                if (running) {
-                    text = "ОСТАНОВИТЬ ГОШУ"
-                    status.text = "Статус: приложение запущено"
-                    status.setTextColor(Color.GREEN)
-                } else {
-                    text = "ЗАПУСТИТЬ ГОШУ"
-                    status.text = "Статус: выключен"
-                    status.setTextColor(Color.RED)
-                }
+                startActivity(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                )
             }
         }
 
         root.addView(title)
         root.addView(subtitle)
-        root.addView(status)
+
+        root.addView(
+            status,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                70
+            )
+        )
 
         root.addView(
             button,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 60
-            ).apply {
-                topMargin = 32
-            }
+            )
         )
 
         setContentView(root)
+        updateStatus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        if (::status.isInitialized) {
+            updateStatus()
+        }
     }
 }
