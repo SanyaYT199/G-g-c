@@ -6,9 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,13 +21,27 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        private const val SERVER_URL =
+            "https://chelikai-production.up.railway.app"
+
+        private const val PREFS = "ggc_settings"
+        private const val KEY_API = "api_key"
+    }
+
     private lateinit var statusText: TextView
+    private lateinit var apiKeyInput: EditText
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
 
     private lateinit var vision: GameVision
+    private var brain: GameBrain? = null
+    private var actionExecutor: GameActionExecutor? = null
 
     private val frameBusy = AtomicBoolean(false)
+
+    @Volatile
+    private var aiRunning = false
 
     private val screenCaptureLauncher =
         registerForActivityResult(
@@ -38,7 +56,8 @@ class MainActivity : ComponentActivity() {
                     result.data!!
                 )
             } else {
-                statusText.text = "Разрешение на захват экрана отклонено"
+                statusText.text =
+                    "Разрешение на захват экрана отклонено"
             }
         }
 
@@ -46,7 +65,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         vision = GameVision()
-
         createInterface()
     }
 
@@ -64,17 +82,48 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
         }
 
-        statusText = TextView(this).apply {
-            text = "Гоша готов к работе"
-            textSize = 17f
+        val subtitle = TextView(this).apply {
+            text = "Гоша228к — игровой ИИ"
+            textSize = 16f
             gravity = Gravity.CENTER
-            setPadding(0, 30, 0, 30)
+            setPadding(0, 8, 0, 24)
+        }
+
+        apiKeyInput = EditText(this).apply {
+            hint = "Введи GGC_API_KEY"
+            inputType =
+                InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+
+            val savedKey = getSharedPreferences(
+                PREFS,
+                Context.MODE_PRIVATE
+            ).getString(KEY_API, "")
+
+            setText(savedKey)
+        }
+
+        val saveKeyButton = Button(this).apply {
+            text = "Сохранить API-ключ"
+            setOnClickListener {
+                saveApiKey()
+            }
+        }
+
+        val accessibilityButton = Button(this).apply {
+            text = "Включить управление экраном"
+            setOnClickListener {
+                startActivity(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                )
+            }
         }
 
         startButton = Button(this).apply {
-            text = "Начать анализ экрана"
+            text = "Запустить Гошу"
             setOnClickListener {
-                requestScreenCapture()
+                startGosha()
             }
         }
 
@@ -82,19 +131,63 @@ class MainActivity : ComponentActivity() {
             text = "Остановить"
             isEnabled = false
             setOnClickListener {
-                stopScreenCapture()
+                stopGosha()
             }
         }
 
+        statusText = TextView(this).apply {
+            text = "Гоша готов к работе"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 24)
+        }
+
         layout.addView(title)
-        layout.addView(statusText)
+        layout.addView(subtitle)
+        layout.addView(apiKeyInput)
+        layout.addView(saveKeyButton)
+        layout.addView(accessibilityButton)
         layout.addView(startButton)
         layout.addView(stopButton)
+        layout.addView(statusText)
 
-        setContentView(layout)
+        val scrollView = ScrollView(this).apply {
+            addView(layout)
+        }
+
+        setContentView(scrollView)
     }
 
-    private fun requestScreenCapture() {
+    private fun saveApiKey(): String? {
+
+        val key = apiKeyInput.text.toString().trim()
+
+        if (key.isBlank()) {
+            statusText.text = "Сначала введи API-ключ"
+            return null
+        }
+
+        getSharedPreferences(
+            PREFS,
+            Context.MODE_PRIVATE
+        ).edit().putString(KEY_API, key).apply()
+
+        statusText.text = "API-ключ сохранён на устройстве"
+        return key
+    }
+
+    private fun startGosha() {
+
+        val key = saveApiKey() ?: return
+
+        val accessibility =
+            GGCAccessibilityService.instance
+
+        if (accessibility == null) {
+            statusText.text =
+                "Сначала включи службу G-G-C в настройках специальных возможностей"
+            return
+        }
 
         val manager = getSystemService(
             Context.MEDIA_PROJECTION_SERVICE
@@ -110,6 +203,35 @@ class MainActivity : ComponentActivity() {
         data: Intent
     ) {
 
+        val key = getSharedPreferences(
+            PREFS,
+            Context.MODE_PRIVATE
+        ).getString(KEY_API, "") ?: ""
+
+        val accessibility =
+            GGCAccessibilityService.instance
+
+        if (key.isBlank() || accessibility == null) {
+            statusText.text =
+                "Не найден API-ключ или служба управления"
+            return
+        }
+
+        val metrics = resources.displayMetrics
+
+        brain?.close()
+
+        brain = GameBrain(
+            SERVER_URL,
+            key
+        )
+
+        actionExecutor = GameActionExecutor(
+            GameController(accessibility),
+            metrics.widthPixels,
+            metrics.heightPixels
+        )
+
         val serviceIntent = Intent(
             this,
             ScreenCaptureService::class.java
@@ -118,7 +240,6 @@ class MainActivity : ComponentActivity() {
                 ScreenCaptureService.EXTRA_RESULT_CODE,
                 resultCode
             )
-
             putExtra(
                 ScreenCaptureService.EXTRA_RESULT_DATA,
                 data
@@ -126,6 +247,10 @@ class MainActivity : ComponentActivity() {
         }
 
         try {
+
+            aiRunning = true
+            frameBusy.set(false)
+
             ScreenCaptureService.onFrameReceived = { bitmap ->
                 processFrame(bitmap)
             }
@@ -135,17 +260,22 @@ class MainActivity : ComponentActivity() {
                 serviceIntent
             )
 
-            statusText.text = "Захват экрана активен"
+            statusText.text =
+                "Гоша запущен. Ожидаю изображение экрана..."
+
             startButton.isEnabled = false
             stopButton.isEnabled = true
 
         } catch (error: Exception) {
 
+            aiRunning = false
             ScreenCaptureService.onFrameReceived = null
+
+            brain?.close()
+            brain = null
 
             statusText.text =
                 "Ошибка запуска: ${error.message}"
-
         }
     }
 
@@ -153,8 +283,10 @@ class MainActivity : ComponentActivity() {
         bitmap: android.graphics.Bitmap
     ) {
 
-        if (!frameBusy.compareAndSet(false, true)) {
-            bitmap.recycle()
+        if (!aiRunning ||
+            !frameBusy.compareAndSet(false, true)
+        ) {
+            if (!bitmap.isRecycled) bitmap.recycle()
             return
         }
 
@@ -169,17 +301,56 @@ class MainActivity : ComponentActivity() {
                         bitmap.recycle()
                     }
 
-                    frameBusy.set(false)
-
-                    runOnUiThread {
-                        statusText.text =
-                            "Экран проанализирован\n" +
-                            "Размер: ${result.screenInfo.width} x " +
-                            "${result.screenInfo.height}\n" +
-                            "Яркость: ${result.screenInfo.averageBrightness}\n" +
-                            "Распознанный текст:\n" +
-                            result.recognizedText.take(500)
+                    if (!aiRunning) {
+                        frameBusy.set(false)
+                        return@analyze
                     }
+
+                    val observation = GameObservation(
+                        visibleText = result.recognizedText
+                            .lines()
+                            .filter { it.isNotBlank() }
+                            .take(80),
+                        playerDetected = false,
+                        gameLoaded = true
+                    )
+
+                    val currentBrain = brain
+                    val executor = actionExecutor
+
+                    if (currentBrain == null || executor == null) {
+                        frameBusy.set(false)
+                        return@analyze
+                    }
+
+                    currentBrain.think(
+                        observation,
+
+                        onDecision = { action ->
+
+                            if (aiRunning) {
+                                executor.execute(action)
+
+                                runOnUiThread {
+                                    statusText.text =
+                                        "Гоша работает\nДействие: $action\n" +
+                                        "Распознано строк: ${observation.visibleText.size}"
+                                }
+                            }
+
+                            frameBusy.set(false)
+                        },
+
+                        onError = { error ->
+
+                            runOnUiThread {
+                                statusText.text =
+                                    "Ошибка ИИ: $error"
+                            }
+
+                            frameBusy.set(false)
+                        }
+                    )
                 },
 
                 onError = { error ->
@@ -212,7 +383,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun stopScreenCapture() {
+    private fun stopGosha() {
+
+        aiRunning = false
 
         ScreenCaptureService.onFrameReceived = null
 
@@ -220,9 +393,13 @@ class MainActivity : ComponentActivity() {
             Intent(this, ScreenCaptureService::class.java)
         )
 
+        brain?.close()
+        brain = null
+        actionExecutor = null
+
         frameBusy.set(false)
 
-        statusText.text = "Захват экрана остановлен"
+        statusText.text = "Гоша остановлен"
 
         startButton.isEnabled = true
         stopButton.isEnabled = false
@@ -230,11 +407,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
 
+        aiRunning = false
+
         ScreenCaptureService.onFrameReceived = null
 
         stopService(
             Intent(this, ScreenCaptureService::class.java)
         )
+
+        brain?.close()
+        brain = null
 
         vision.close()
 
