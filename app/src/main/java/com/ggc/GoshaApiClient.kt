@@ -19,16 +19,28 @@ class GoshaApiClient(
                 .openConnection() as HttpURLConnection
 
             connection.requestMethod = "POST"
-            connection.connectTimeout = 10000
-            connection.readTimeout = 40000
+            connection.connectTimeout = 15000
+            connection.readTimeout = 50000
             connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setRequestProperty("X-API-Key", apiKey)
+
+            connection.setRequestProperty(
+                "Content-Type",
+                "application/json"
+            )
+
+            connection.setRequestProperty(
+                "X-API-Key",
+                apiKey
+            )
 
             val body = JSONObject().apply {
                 put("visibleText", JSONObject.wrap(observation.visibleText))
                 put("playerDetected", observation.playerDetected)
                 put("gameLoaded", observation.gameLoaded)
+
+                if (observation.screenshotBase64 != null) {
+                    put("screenshotBase64", observation.screenshotBase64)
+                }
             }
 
             connection.outputStream.use {
@@ -36,6 +48,7 @@ class GoshaApiClient(
             }
 
             val code = connection.responseCode
+
             val stream = if (code in 200..299) {
                 connection.inputStream
             } else {
@@ -45,7 +58,13 @@ class GoshaApiClient(
             stream?.bufferedReader(Charsets.UTF_8)?.use {
                 it.readText()
             }
-        } catch (_: Exception) {
+
+        } catch (error: Exception) {
+            android.util.Log.e(
+                "GGC",
+                "Ошибка отправки изображения",
+                error
+            )
             null
         } finally {
             connection?.disconnect()
