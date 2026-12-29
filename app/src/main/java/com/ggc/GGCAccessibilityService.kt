@@ -24,9 +24,6 @@ class GGCAccessibilityService : AccessibilityService() {
     @Volatile
     private var joystickY = 0f
 
-    @Volatile
-    private var joystickStrokeEndTime = 180L
-
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -45,11 +42,9 @@ class GGCAccessibilityService : AccessibilityService() {
         targetX: Float,
         targetY: Float
     ): Boolean {
-
         joystickHoldActive = true
         joystickX = targetX
         joystickY = targetY
-        joystickStrokeEndTime = 180L
 
         val path = Path().apply {
             moveTo(startX, startY)
@@ -57,10 +52,7 @@ class GGCAccessibilityService : AccessibilityService() {
         }
 
         val stroke = GestureDescription.StrokeDescription(
-            path,
-            0L,
-            180L,
-            true
+            path, 0L, 180L, true
         )
 
         val gesture = GestureDescription.Builder()
@@ -70,7 +62,6 @@ class GGCAccessibilityService : AccessibilityService() {
         return dispatchGesture(
             gesture,
             object : GestureResultCallback() {
-
                 override fun onCompleted(
                     gestureDescription: GestureDescription
                 ) {
@@ -90,10 +81,8 @@ class GGCAccessibilityService : AccessibilityService() {
     private fun continueJoystickHold(
         previous: GestureDescription.StrokeDescription
     ) {
-
         val shouldContinue = joystickHoldActive
         val duration = if (shouldContinue) 1000L else 1L
-        val startTime = joystickStrokeEndTime
 
         val path = Path().apply {
             moveTo(joystickX, joystickY)
@@ -102,12 +91,10 @@ class GGCAccessibilityService : AccessibilityService() {
 
         val next = previous.continueStroke(
             path,
-            startTime,
+            0L,
             duration,
             shouldContinue
         )
-
-        joystickStrokeEndTime = startTime + duration
 
         val gesture = GestureDescription.Builder()
             .addStroke(next)
@@ -116,7 +103,6 @@ class GGCAccessibilityService : AccessibilityService() {
         dispatchGesture(
             gesture,
             object : GestureResultCallback() {
-
                 override fun onCompleted(
                     gestureDescription: GestureDescription
                 ) {
@@ -142,7 +128,6 @@ class GGCAccessibilityService : AccessibilityService() {
     }
 
     fun tap(x: Float, y: Float): Boolean {
-
         val path = Path().apply {
             moveTo(x, y)
         }
@@ -150,9 +135,7 @@ class GGCAccessibilityService : AccessibilityService() {
         val gesture = GestureDescription.Builder()
             .addStroke(
                 GestureDescription.StrokeDescription(
-                    path,
-                    0L,
-                    100L
+                    path, 0L, 100L
                 )
             )
             .build()
@@ -162,8 +145,7 @@ class GGCAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(
         event: AccessibilityEvent?
-    ) {
-    }
+    ) {}
 
     override fun onInterrupt() {
         joystickHoldActive = false
