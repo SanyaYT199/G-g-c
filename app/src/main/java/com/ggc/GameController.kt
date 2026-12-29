@@ -57,4 +57,26 @@ class GameController(
     fun releaseJoystick() {
         service.stopJoystickHold()
     }
+
+    fun drive(
+        gas: Boolean = false,
+        brake: Boolean = false,
+        left: Boolean = false,
+        right: Boolean = false
+    ): Boolean {
+        return service.startVehicleHold(
+            gas = gas,
+            brake = brake,
+            left = left,
+            right = right
+        )
+    }
+
+    fun stopDriving() {
+        service.stopVehicleHold()
+    }
+
+    fun honk(): Boolean {
+        return service.tap(2030f, 1460f)
+    }
 }
