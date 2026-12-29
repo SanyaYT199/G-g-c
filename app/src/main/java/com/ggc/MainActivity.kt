@@ -4,10 +4,12 @@ package com.ggc
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.util.Base64
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
@@ -17,6 +19,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
@@ -47,7 +50,6 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
-
             if (result.resultCode == Activity.RESULT_OK &&
                 result.data != null
             ) {
@@ -69,7 +71,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun createInterface() {
-
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -159,7 +160,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun saveApiKey(): String? {
-
         val key = apiKeyInput.text.toString().trim()
 
         if (key.isBlank()) {
@@ -177,7 +177,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startGosha() {
-
         val key = saveApiKey() ?: return
 
         val accessibility =
@@ -202,7 +201,6 @@ class MainActivity : ComponentActivity() {
         resultCode: Int,
         data: Intent
     ) {
-
         val key = getSharedPreferences(
             PREFS,
             Context.MODE_PRIVATE
@@ -247,7 +245,6 @@ class MainActivity : ComponentActivity() {
         }
 
         try {
-
             aiRunning = true
             frameBusy.set(false)
 
@@ -267,7 +264,6 @@ class MainActivity : ComponentActivity() {
             stopButton.isEnabled = true
 
         } catch (error: Exception) {
-
             aiRunning = false
             ScreenCaptureService.onFrameReceived = null
 
@@ -279,10 +275,51 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun processFrame(
-        bitmap: android.graphics.Bitmap
-    ) {
+    private fun bitmapToBase64(bitmap: Bitmap): String {
+        val maxWidth = 768
 
+        val scale = if (bitmap.width > maxWidth) {
+            maxWidth.toFloat() / bitmap.width
+        } else {
+            1f
+        }
+
+        val newWidth = (bitmap.width * scale).toInt()
+            .coerceAtLeast(1)
+
+        val newHeight = (bitmap.height * scale).toInt()
+            .coerceAtLeast(1)
+
+        val resized = if (scale < 1f) {
+            Bitmap.createScaledBitmap(
+                bitmap,
+                newWidth,
+                newHeight,
+                true
+            )
+        } else {
+            bitmap
+        }
+
+        val output = ByteArrayOutputStream()
+
+        resized.compress(
+            Bitmap.CompressFormat.JPEG,
+            55,
+            output
+        )
+
+        if (resized !== bitmap) {
+            resized.recycle()
+        }
+
+        return Base64.encodeToString(
+            output.toByteArray(),
+            Base64.NO_WRAP
+        )
+    }
+
+    private fun processFrame(bitmap: Bitmap) {
         if (!aiRunning ||
             !frameBusy.compareAndSet(false, true)
         ) {
@@ -291,19 +328,31 @@ class MainActivity : ComponentActivity() {
         }
 
         try {
-
             vision.analyze(
                 bitmap,
 
                 onResult = { result ->
+                    if (!aiRunning) {
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                        frameBusy.set(false)
+                        return@analyze
+                    }
+
+                    val screenshot = try {
+                        bitmapToBase64(bitmap)
+                    } catch (error: Exception) {
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                        frameBusy.set(false)
+
+                        runOnUiThread {
+                            statusText.text =
+                                "Ошибка подготовки изображения: ${error.message}"
+                        }
+                        return@analyze
+                    }
 
                     if (!bitmap.isRecycled) {
                         bitmap.recycle()
-                    }
-
-                    if (!aiRunning) {
-                        frameBusy.set(false)
-                        return@analyze
                     }
 
                     val observation = GameObservation(
@@ -312,7 +361,8 @@ class MainActivity : ComponentActivity() {
                             .filter { it.isNotBlank() }
                             .take(80),
                         playerDetected = false,
-                        gameLoaded = true
+                        gameLoaded = true,
+                        screenshotBase64 = screenshot
                     )
 
                     val currentBrain = brain
@@ -323,17 +373,22 @@ class MainActivity : ComponentActivity() {
                         return@analyze
                     }
 
+                    runOnUiThread {
+                        statusText.text =
+                            "Гоша изучает изображение..."
+                    }
+
                     currentBrain.think(
                         observation,
 
                         onDecision = { action ->
-
                             if (aiRunning) {
                                 executor.execute(action)
 
                                 runOnUiThread {
                                     statusText.text =
-                                        "Гоша работает\nДействие: $action\n" +
+                                        "Гоша работает\n" +
+                                        "Действие: $action\n" +
                                         "Распознано строк: ${observation.visibleText.size}"
                                 }
                             }
@@ -342,7 +397,6 @@ class MainActivity : ComponentActivity() {
                         },
 
                         onError = { error ->
-
                             runOnUiThread {
                                 statusText.text =
                                     "Ошибка ИИ: $error"
@@ -354,7 +408,6 @@ class MainActivity : ComponentActivity() {
                 },
 
                 onError = { error ->
-
                     if (!bitmap.isRecycled) {
                         bitmap.recycle()
                     }
@@ -367,9 +420,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             )
-
         } catch (error: Exception) {
-
             if (!bitmap.isRecycled) {
                 bitmap.recycle()
             }
@@ -384,7 +435,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopGosha() {
-
         aiRunning = false
 
         ScreenCaptureService.onFrameReceived = null
@@ -406,7 +456,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-
         aiRunning = false
 
         ScreenCaptureService.onFrameReceived = null
