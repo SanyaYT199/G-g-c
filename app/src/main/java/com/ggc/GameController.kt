@@ -1,3 +1,4 @@
+
 package com.ggc
 
 import android.graphics.Path
@@ -14,9 +15,7 @@ class GameController(
 
         val gesture = GestureDescription.Builder()
             .addStroke(
-                GestureDescription.StrokeDescription(
-                    path, 0, 100
-                )
+                GestureDescription.StrokeDescription(path, 0L, 100L)
             )
             .build()
 
@@ -37,12 +36,25 @@ class GameController(
 
         val gesture = GestureDescription.Builder()
             .addStroke(
-                GestureDescription.StrokeDescription(
-                    path, 0, duration
-                )
+                GestureDescription.StrokeDescription(path, 0L, duration)
             )
             .build()
 
         return service.dispatchGameGesture(gesture)
+    }
+
+    fun holdJoystick(
+        startX: Float,
+        startY: Float,
+        targetX: Float,
+        targetY: Float
+    ): Boolean {
+        return service.startJoystickHold(
+            startX, startY, targetX, targetY
+        )
+    }
+
+    fun releaseJoystick() {
+        service.stopJoystickHold()
     }
 }
