@@ -69,9 +69,29 @@ class GameActionExecutor(
 
             GameAction.PLACE_BLOCK -> selectBlock(0)
 
+            GameAction.DRIVE_GAS ->
+                controller.drive(gas = true)
+
+            GameAction.DRIVE_BRAKE ->
+                controller.drive(brake = true)
+
+            GameAction.DRIVE_LEFT ->
+                controller.drive(left = true)
+
+            GameAction.DRIVE_RIGHT ->
+                controller.drive(right = true)
+
+            GameAction.STOP_DRIVING -> {
+                controller.stopDriving()
+                true
+            }
+
+            GameAction.HONK -> controller.honk()
+
             GameAction.STOP,
             GameAction.WAIT -> {
                 controller.releaseJoystick()
+                controller.stopDriving()
                 true
             }
 
