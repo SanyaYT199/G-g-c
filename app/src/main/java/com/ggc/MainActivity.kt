@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
     private var accessibility: GGCAccessibilityService? = null
 
     private val phrases = ChatPhraseLibrary()
+    private val buildPlanner = BuildPlanner()
     private val handler = Handler(Looper.getMainLooper())
 
     @Volatile
@@ -34,19 +35,13 @@ class MainActivity : ComponentActivity() {
     private val movementActions = listOf(
         GameAction.MOVE_FORWARD,
         GameAction.MOVE_FORWARD,
-        GameAction.MOVE_FORWARD,
         GameAction.MOVE_BACKWARD,
         GameAction.MOVE_LEFT,
-        GameAction.MOVE_LEFT,
-        GameAction.MOVE_RIGHT,
         GameAction.MOVE_RIGHT,
         GameAction.LOOK_AROUND,
         GameAction.LOOK_AROUND,
-        GameAction.LOOK_AROUND,
-        GameAction.LOOK_UP,
         GameAction.LOOK_UP,
         GameAction.LOOK_DOWN,
-        GameAction.JUMP,
         GameAction.JUMP,
         GameAction.STOP
     )
@@ -63,14 +58,16 @@ class MainActivity : ComponentActivity() {
             }
 
             if (buildPending) {
-                val blockIndex = Random.nextInt(0, 40)
-                val success = executor.selectBlock(blockIndex)
+                val block = buildPlanner.nextBlock()
+                val success = executor.selectBlock(block.index)
 
                 buildPending = false
 
                 statusText.text =
-                    "Гоша выбирает блок\n" +
-                    "Ячейка: ${blockIndex + 1} из 40\n" +
+                    "Гоша строит\n" +
+                    "Этап: ${block.stage}\n" +
+                    "Блок: ${block.index + 1} из 40\n" +
+                    "Шаг: ${block.step}\n" +
                     "Управление: ${if (success) "выполнено" else "ошибка"}"
 
             } else if (actionsSinceBuild >= 20) {
@@ -82,7 +79,7 @@ class MainActivity : ComponentActivity() {
                 buildPending = true
 
                 statusText.text =
-                    "Гоша открывает строительство\n" +
+                    "Гоша открывает меню строительства\n" +
                     "Управление: ${if (success) "выполнено" else "ошибка"}"
 
             } else {
@@ -200,11 +197,13 @@ class MainActivity : ComponentActivity() {
         actionExecutor = GameActionExecutor(
             GameController(service),
             metrics.widthPixels,
-            metrics.heightPixels
+            metrics.heightPixels,
+            metrics.density
         )
 
         actionsSinceBuild = 0
         buildPending = false
+        buildPlanner.reset()
         running = true
 
         startButton.isEnabled = false
