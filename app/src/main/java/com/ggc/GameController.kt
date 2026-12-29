@@ -15,7 +15,22 @@ class GameController(
 
         val gesture = GestureDescription.Builder()
             .addStroke(
-                GestureDescription.StrokeDescription(path, 0L, 100L)
+                GestureDescription.StrokeDescription(path, 0L, 120L)
+            )
+            .build()
+
+        return service.dispatchGameGesture(gesture)
+    }
+
+    fun press(x: Float, y: Float, duration: Long = 250L): Boolean {
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x + 1f, y + 1f)
+        }
+
+        val gesture = GestureDescription.Builder()
+            .addStroke(
+                GestureDescription.StrokeDescription(path, 0L, duration)
             )
             .build()
 
