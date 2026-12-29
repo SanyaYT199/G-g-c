@@ -21,9 +21,14 @@ class GGCAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    @Volatile private var joystickHoldActive = false
-    @Volatile private var joystickX = 0f
-    @Volatile private var joystickY = 0f
+    @Volatile
+    private var joystickHoldActive = false
+
+    @Volatile
+    private var joystickX = 0f
+
+    @Volatile
+    private var joystickY = 0f
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -43,6 +48,7 @@ class GGCAccessibilityService : AccessibilityService() {
         targetX: Float,
         targetY: Float
     ): Boolean {
+
         joystickHoldActive = true
         joystickX = targetX
         joystickY = targetY
@@ -63,6 +69,7 @@ class GGCAccessibilityService : AccessibilityService() {
         return dispatchGesture(
             gesture,
             object : GestureResultCallback() {
+
                 override fun onCompleted(
                     gestureDescription: GestureDescription
                 ) {
@@ -73,6 +80,7 @@ class GGCAccessibilityService : AccessibilityService() {
                     gestureDescription: GestureDescription
                 ) {
                     joystickHoldActive = false
+                    Log.w("GGC", "Удержание движения отменено")
                 }
             },
             null
@@ -82,6 +90,7 @@ class GGCAccessibilityService : AccessibilityService() {
     private fun continueJoystickHold(
         previous: GestureDescription.StrokeDescription
     ) {
+
         val continuing = joystickHoldActive
 
         val path = Path().apply {
@@ -103,6 +112,7 @@ class GGCAccessibilityService : AccessibilityService() {
         dispatchGesture(
             gesture,
             object : GestureResultCallback() {
+
                 override fun onCompleted(
                     gestureDescription: GestureDescription
                 ) {
@@ -143,6 +153,49 @@ class GGCAccessibilityService : AccessibilityService() {
         return dispatchGameGesture(gesture)
     }
 
+    private fun tapWithCallback(
+        x: Float,
+        y: Float,
+        onCompleted: () -> Unit,
+        onFailed: () -> Unit
+    ) {
+
+        val path = Path().apply {
+            moveTo(x, y)
+        }
+
+        val gesture = GestureDescription.Builder()
+            .addStroke(
+                GestureDescription.StrokeDescription(
+                    path, 0L, 120L
+                )
+            )
+            .build()
+
+        val accepted = dispatchGesture(
+            gesture,
+            object : GestureResultCallback() {
+
+                override fun onCompleted(
+                    gestureDescription: GestureDescription
+                ) {
+                    onCompleted()
+                }
+
+                override fun onCancelled(
+                    gestureDescription: GestureDescription
+                ) {
+                    onFailed()
+                }
+            },
+            null
+        )
+
+        if (!accepted) {
+            onFailed()
+        }
+    }
+
     fun swipe(
         startX: Float,
         startY: Float,
@@ -150,6 +203,7 @@ class GGCAccessibilityService : AccessibilityService() {
         endY: Float,
         duration: Long = 500
     ): Boolean {
+
         val path = Path().apply {
             moveTo(startX, startY)
             lineTo(endX, endY)
@@ -166,11 +220,11 @@ class GGCAccessibilityService : AccessibilityService() {
         return dispatchGameGesture(gesture)
     }
 
-    // Поиск поля ввода
     private fun findEditableNodes(
         node: AccessibilityNodeInfo,
         result: MutableList<AccessibilityNodeInfo>
     ) {
+
         if (node.isEditable && node.isEnabled) {
             result.add(node)
         }
@@ -181,12 +235,13 @@ class GGCAccessibilityService : AccessibilityService() {
         }
     }
 
-    // Ввод сообщения
     fun typeText(message: String): Boolean {
+
         val root = rootInActiveWindow ?: return false
 
         return try {
             val fields = mutableListOf<AccessibilityNodeInfo>()
+
             findEditableNodes(root, fields)
 
             val field = fields.firstOrNull() ?: return false
@@ -202,46 +257,89 @@ class GGCAccessibilityService : AccessibilityService() {
                 AccessibilityNodeInfo.ACTION_SET_TEXT,
                 arguments
             )
+
         } catch (e: Exception) {
             Log.e("GGC", "Ошибка ввода текста", e)
             false
         }
     }
 
-    // Открытие чата и отправка сообщения
     fun sendChatMessage(message: String) {
+
+        stopJoystickHold()
+
         val width = resources.displayMetrics.widthPixels
         val height = resources.displayMetrics.heightPixels
 
-        tap(width * 0.072f, height * 0.134f)
+        Log.d("GGC", "Открываем чат")
 
-        handler.postDelayed({
-            val entered = typeText(message)
+        tapWithCallback(
+            width * 0.072f,
+            height * 0.134f,
 
-            if (entered) {
+            onCompleted = {
+
                 handler.postDelayed({
-                    tap(width * 0.958f, height * 0.336f)
-                    Log.d("GGC", "Сообщение отправлено")
-                }, 500)
-            } else {
-                Log.e(
-                    "GGC",
-                    "Не удалось найти поле ввода чата"
-                )
+
+                    val entered = typeText(message)
+
+                    if (!entered) {
+                        Log.e(
+                            "GGC",
+                            "Не удалось ввести сообщение"
+                        )
+                        return@postDelayed
+                    }
+
+                    Log.d("GGC", "Текст введён")
+
+                    handler.postDelayed({
+
+                        Log.d("GGC", "Нажимаем отправку")
+
+                        tapWithCallback(
+                            width * 0.958f,
+                            height * 0.336f,
+
+                            onCompleted = {
+                                Log.d(
+                                    "GGC",
+                                    "Жест нажатия отправки выполнен"
+                                )
+                            },
+
+                            onFailed = {
+                                Log.e(
+                                    "GGC",
+                                    "Жест отправки не выполнен"
+                                )
+                            }
+                        )
+
+                    }, 700)
+
+                }, 900)
+            },
+
+            onFailed = {
+                Log.e("GGC", "Не удалось открыть чат")
             }
-        }, 900)
+        )
     }
 
     override fun onAccessibilityEvent(
         event: AccessibilityEvent?
-    ) {}
+    ) {
+    }
 
     override fun onInterrupt() {
         joystickHoldActive = false
     }
 
     override fun onDestroy() {
+
         joystickHoldActive = false
+
         handler.removeCallbacksAndMessages(null)
 
         if (instance === this) {
