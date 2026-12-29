@@ -7,7 +7,8 @@ import android.os.Looper
 class GameActionExecutor(
     private val controller: GameController,
     private val screenWidth: Int,
-    private val screenHeight: Int
+    private val screenHeight: Int,
+    private val density: Float
 ) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -17,13 +18,11 @@ class GameActionExecutor(
 
     fun execute(action: GameAction): Boolean {
         return when (action) {
-
             GameAction.LOOK_AROUND -> {
                 controller.releaseJoystick()
                 controller.swipe(
                     x(0.75f), y(0.55f),
-                    x(0.90f), y(0.55f),
-                    500
+                    x(0.90f), y(0.55f), 500
                 )
             }
 
@@ -68,8 +67,7 @@ class GameActionExecutor(
                 true
             }
 
-            // Пока не нажимаем случайные ячейки меню.
-            GameAction.PLACE_BLOCK -> false
+            GameAction.PLACE_BLOCK -> selectBlock(0)
 
             GameAction.STOP,
             GameAction.WAIT -> {
@@ -81,17 +79,47 @@ class GameActionExecutor(
         }
     }
 
-    private fun jump(): Boolean {
+    fun selectBlock(index: Int): Boolean {
+        if (index !in 0..39) return false
+
         controller.releaseJoystick()
 
+        val column = index % 8
+        val row = index / 8
+
+        // Отступы меню: 1 см слева и 5 см сверху.
+        val left = 10f * density
+        val top = 50f * density
+
+        // Размер меню — 60% экрана.
+        val menuWidth = screenWidth * 0.60f
+        val menuHeight = screenHeight * 0.60f
+
+        // Верхняя панель занимает 5% высоты меню.
+        val gridTop = top + menuHeight * 0.05f
+        val gridHeight = menuHeight * 0.95f
+
+        val cellWidth = menuWidth / 8f
+        val cellHeight = gridHeight / 5f
+
+        val tapX = left + cellWidth * (column + 0.5f)
+        val tapY = gridTop + cellHeight * (row + 0.5f)
+
+        handler.postDelayed({
+            controller.tap(tapX, tapY)
+        }, 200)
+
+        return true
+    }
+
+    private fun jump(): Boolean {
+        controller.releaseJoystick()
         handler.postDelayed({
             controller.swipe(
                 x(0.91f), y(0.78f),
-                x(0.91f), y(0.78f),
-                220
+                x(0.91f), y(0.78f), 220
             )
         }, 150)
-
         return true
     }
 
@@ -101,14 +129,12 @@ class GameActionExecutor(
         return if (up) {
             controller.swipe(
                 x(0.82f), y(0.70f),
-                x(0.82f), y(0.45f),
-                400
+                x(0.82f), y(0.45f), 400
             )
         } else {
             controller.swipe(
                 x(0.82f), y(0.45f),
-                x(0.82f), y(0.70f),
-                400
+                x(0.82f), y(0.70f), 400
             )
         }
     }
@@ -124,8 +150,7 @@ class GameActionExecutor(
 
         val accepted = controller.swipe(
             x(startX), y(0.55f),
-            x(endX), y(0.55f),
-            400
+            x(endX), y(0.55f), 400
         )
 
         if (!accepted) return false
