@@ -9,6 +9,7 @@ class GameActionExecutor(
     private val screenWidth: Int,
     private val screenHeight: Int
 ) {
+
     private val handler = Handler(Looper.getMainLooper())
 
     private fun x(r: Float) = screenWidth * r
@@ -17,9 +18,9 @@ class GameActionExecutor(
     fun execute(action: GameAction): Boolean {
         return when (action) {
 
-            // Поворот камеры
             GameAction.LOOK_AROUND -> {
                 controller.releaseJoystick()
+
                 controller.swipe(
                     x(0.75f), y(0.55f),
                     x(0.90f), y(0.55f),
@@ -27,11 +28,9 @@ class GameActionExecutor(
                 )
             }
 
-            // Взгляд вверх и вниз
             GameAction.LOOK_UP -> lookVertical(true)
             GameAction.LOOK_DOWN -> lookVertical(false)
 
-            // Передвижение
             GameAction.MOVE_FORWARD -> move(0f, -0.12f)
             GameAction.MOVE_BACKWARD -> move(0f, 0.12f)
 
@@ -44,28 +43,38 @@ class GameActionExecutor(
             GameAction.MOVE_BACKWARD_LEFT -> turnThenMove(true, true)
             GameAction.MOVE_BACKWARD_RIGHT -> turnThenMove(false, true)
 
-            // Прыжок
-            GameAction.JUMP -> {
-                controller.releaseJoystick()
-                controller.tap(x(0.91f), y(0.78f))
-            }
+            GameAction.JUMP -> jump()
 
-            // Подобрать или отпустить предмет
             GameAction.INTERACT -> {
                 controller.releaseJoystick()
-                controller.tap(x(0.86f), y(0.30f))
+                handler.postDelayed({
+                    controller.tap(x(0.86f), y(0.30f))
+                }, 150)
+                true
             }
 
-            // Остановка
             GameAction.STOP,
             GameAction.WAIT -> {
                 controller.releaseJoystick()
                 true
             }
 
-            // Чат обрабатывается отдельно
             GameAction.CHAT -> false
         }
+    }
+
+    private fun jump(): Boolean {
+        controller.releaseJoystick()
+
+        handler.postDelayed({
+            controller.swipe(
+                x(0.91f), y(0.78f),
+                x(0.91f), y(0.78f),
+                220
+            )
+        }, 150)
+
+        return true
     }
 
     private fun lookVertical(up: Boolean): Boolean {
@@ -90,6 +99,7 @@ class GameActionExecutor(
         left: Boolean,
         backward: Boolean
     ): Boolean {
+
         controller.releaseJoystick()
 
         val startX = if (left) 0.90f else 0.75f
@@ -117,6 +127,7 @@ class GameActionExecutor(
     }
 
     private fun move(dx: Float, dy: Float): Boolean {
+
         val centerX = x(0.14f)
         val centerY = y(0.78f)
 
