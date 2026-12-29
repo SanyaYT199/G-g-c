@@ -26,8 +26,10 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build APK
-        run: gradle --no-daemon clean assembleDebug
+            - name: Build APK
+        run: |
+          gradle --version
+          gradle --no-daemon clean assembleDebug --stacktrace --console=plain
 
       - name: Upload APK
         if: success()
