@@ -4,61 +4,76 @@ package com.ggc
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executors
+import kotlin.random.Random
 
 class GameBrain(
     serverUrl: String,
     apiKey: String
 ) {
-
-    private val api = GoshaApiClient(serverUrl, apiKey)
-    private val parser = GameCommandParser()
-
-    private val executor = Executors.newSingleThreadExecutor()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val executor = Executors.newSingleThreadScheduledExecutor()
+    private val handler = Handler(Looper.getMainLooper())
 
     @Volatile
-    private var busy = false
+    private var running = false
+
+    private var lastAction: GameAction? = null
+    private var sameActionCount = 0
 
     fun think(
         observation: GameObservation,
         onDecision: (GameAction) -> Unit,
         onError: (String) -> Unit
     ) {
-        synchronized(this) {
-            if (busy) return
-            busy = true
-        }
+        if (running) return
+        running = true
 
         executor.execute {
             try {
-                val response = api.sendObservation(observation)
+                val action = chooseAction()
 
-                if (response == null) {
-                    mainHandler.post {
-                        onError("Не удалось связаться с сервером Гоши. Проверь подключение и API-ключ.")
-                    }
-                    return@execute
-                }
-
-                val action = parser.parse(response)
-
-                mainHandler.post {
+                handler.post {
                     onDecision(action)
+                    running = false
                 }
-
-            } catch (error: Exception) {
-                mainHandler.post {
-                    onError(error.message ?: "Ошибка ИИ")
-                }
-            } finally {
-                synchronized(this) {
-                    busy = false
+            } catch (e: Exception) {
+                handler.post {
+                    onError(e.message ?: "Ошибка поведения")
+                    running = false
                 }
             }
         }
     }
 
+    private fun chooseAction(): GameAction {
+        val actions = listOf(
+            GameAction.MOVE_FORWARD,
+            GameAction.MOVE_LEFT,
+            GameAction.MOVE_RIGHT,
+            GameAction.MOVE_FORWARD_LEFT,
+            GameAction.MOVE_FORWARD_RIGHT,
+            GameAction.JUMP,
+            GameAction.LOOK_AROUND
+        )
+
+        var next = actions.random()
+
+        if (next == lastAction) {
+            sameActionCount++
+        } else {
+            sameActionCount = 0
+        }
+
+        if (sameActionCount >= 2) {
+            next = actions.filter { it != lastAction }.random()
+            sameActionCount = 0
+        }
+
+        lastAction = next
+        return next
+    }
+
     fun close() {
+        running = false
         executor.shutdownNow()
     }
 }
