@@ -1,4 +1,3 @@
-
 package com.ggc
 
 enum class GameAction {
@@ -19,6 +18,10 @@ enum class GameAction {
     STOP,
     CHAT,
     INTERACT,
+
+    OPEN_BUILD_MENU,
+    PLACE_BLOCK,
+
     WAIT
 }
 
