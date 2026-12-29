@@ -26,19 +26,7 @@ class GGCAccessibilityService : AccessibilityService() {
     ): Boolean {
         return dispatchGesture(
             gesture,
-            object : GestureResultCallback() {
-                override fun onCompleted(
-                    gestureDescription: GestureDescription
-                ) {
-                    Log.d("GGC", "Жест выполнен")
-                }
-
-                override fun onCancelled(
-                    gestureDescription: GestureDescription
-                ) {
-                    Log.d("GGC", "Жест отменён")
-                }
-            },
+            null,
             null
         )
     }
@@ -52,8 +40,8 @@ class GGCAccessibilityService : AccessibilityService() {
             .addStroke(
                 GestureDescription.StrokeDescription(
                     path,
-                    0,
-                    100
+                    0L,
+                    100L
                 )
             )
             .build()
@@ -64,7 +52,6 @@ class GGCAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(
         event: AccessibilityEvent?
     ) {
-        // События экрана будут обрабатываться отдельно.
     }
 
     override fun onInterrupt() {
