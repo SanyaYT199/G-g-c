@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var statusText: TextView
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
+    private lateinit var vehicleButton: Button
 
     private var actionExecutor: GameActionExecutor? = null
     private var accessibility: GGCAccessibilityService? = null
@@ -29,6 +30,8 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var running = false
 
+    private var vehicleMode = false
+    private var enteringVehicle = false
     private var actionsSinceBuild = 0
     private var buildPending = false
 
@@ -46,6 +49,17 @@ class MainActivity : ComponentActivity() {
         GameAction.STOP
     )
 
+    private val vehicleActions = listOf(
+        GameAction.DRIVE_GAS,
+        GameAction.DRIVE_GAS,
+        GameAction.DRIVE_GAS,
+        GameAction.DRIVE_LEFT,
+        GameAction.DRIVE_RIGHT,
+        GameAction.DRIVE_BRAKE,
+        GameAction.HONK,
+        GameAction.STOP_DRIVING
+    )
+
     private val movementLoop = object : Runnable {
         override fun run() {
             if (!running) return
@@ -57,7 +71,18 @@ class MainActivity : ComponentActivity() {
                 return
             }
 
-            if (buildPending) {
+            if (enteringVehicle) {
+                statusText.text = "Гоша садится в транспорт..."
+            } else if (vehicleMode) {
+                val action = vehicleActions.random()
+                val success = executor.execute(action)
+
+                statusText.text =
+                    "Гоша за рулём\n" +
+                    "Действие: $action\n" +
+                    "Управление: ${if (success) "выполнено" else "ошибка"}"
+
+            } else if (buildPending) {
                 val block = buildPlanner.nextBlock()
                 val success = executor.selectBlock(block.index)
 
@@ -156,6 +181,45 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        vehicleButton = Button(this).apply {
+            text = "Режим транспорта: выключен"
+            isEnabled = false
+            setOnClickListener {
+                if (!vehicleMode && !enteringVehicle) {
+                    vehicleMode = true
+                    enteringVehicle = true
+
+                    actionExecutor?.execute(GameAction.STOP)
+                    buildPending = false
+
+                    vehicleButton.isEnabled = false
+                    vehicleButton.text = "Гоша садится..."
+
+                    actionExecutor?.execute(GameAction.ENTER_VEHICLE)
+
+                    statusText.text = "Гоша нажал кнопку посадки"
+
+                    handler.postDelayed({
+                        if (running && vehicleMode) {
+                            enteringVehicle = false
+                            vehicleButton.isEnabled = true
+                            vehicleButton.text = "Режим транспорта: включён"
+                            statusText.text = "Гоша готов ехать!"
+                        }
+                    }, 2000)
+
+                } else if (vehicleMode) {
+                    enteringVehicle = false
+                    actionExecutor?.execute(GameAction.STOP_DRIVING)
+                    vehicleMode = false
+
+                    vehicleButton.text = "Режим транспорта: выключен"
+                    vehicleButton.isEnabled = true
+                    statusText.text = "Гоша вышел из режима транспорта"
+                }
+            }
+        }
+
         stopButton = Button(this).apply {
             text = "Остановить"
             isEnabled = false
@@ -175,6 +239,7 @@ class MainActivity : ComponentActivity() {
         layout.addView(subtitle)
         layout.addView(accessibilityButton)
         layout.addView(startButton)
+        layout.addView(vehicleButton)
         layout.addView(stopButton)
         layout.addView(statusText)
 
@@ -203,8 +268,13 @@ class MainActivity : ComponentActivity() {
 
         actionsSinceBuild = 0
         buildPending = false
+        vehicleMode = false
+        enteringVehicle = false
         buildPlanner.reset()
         running = true
+
+        vehicleButton.text = "Режим транспорта: выключен"
+        vehicleButton.isEnabled = true
 
         startButton.isEnabled = false
         stopButton.isEnabled = true
@@ -222,6 +292,8 @@ class MainActivity : ComponentActivity() {
 
     private fun stopGosha() {
         running = false
+        vehicleMode = false
+        enteringVehicle = false
 
         handler.removeCallbacks(movementLoop)
         handler.removeCallbacks(chatLoop)
@@ -233,6 +305,9 @@ class MainActivity : ComponentActivity() {
         buildPending = false
 
         statusText.text = "Гоша остановлен"
+
+        vehicleButton.text = "Режим транспорта: выключен"
+        vehicleButton.isEnabled = false
 
         startButton.isEnabled = true
         stopButton.isEnabled = false
