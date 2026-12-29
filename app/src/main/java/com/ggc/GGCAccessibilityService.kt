@@ -4,8 +4,10 @@ package com.ggc
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.os.Bundle
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 
 class GGCAccessibilityService : AccessibilityService() {
 
@@ -15,14 +17,9 @@ class GGCAccessibilityService : AccessibilityService() {
             private set
     }
 
-    @Volatile
-    private var joystickHoldActive = false
-
-    @Volatile
-    private var joystickX = 0f
-
-    @Volatile
-    private var joystickY = 0f
+    @Volatile private var joystickHoldActive = false
+    @Volatile private var joystickX = 0f
+    @Volatile private var joystickY = 0f
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -30,9 +27,7 @@ class GGCAccessibilityService : AccessibilityService() {
         Log.d("GGC", "Управление подключено")
     }
 
-    fun dispatchGameGesture(
-        gesture: GestureDescription
-    ): Boolean {
+    fun dispatchGameGesture(gesture: GestureDescription): Boolean {
         return dispatchGesture(gesture, null, null)
     }
 
@@ -81,8 +76,7 @@ class GGCAccessibilityService : AccessibilityService() {
     private fun continueJoystickHold(
         previous: GestureDescription.StrokeDescription
     ) {
-        val shouldContinue = joystickHoldActive
-        val duration = if (shouldContinue) 1000L else 1L
+        val continuing = joystickHoldActive
 
         val path = Path().apply {
             moveTo(joystickX, joystickY)
@@ -92,8 +86,8 @@ class GGCAccessibilityService : AccessibilityService() {
         val next = previous.continueStroke(
             path,
             0L,
-            duration,
-            shouldContinue
+            if (continuing) 1000L else 1L,
+            continuing
         )
 
         val gesture = GestureDescription.Builder()
@@ -106,7 +100,7 @@ class GGCAccessibilityService : AccessibilityService() {
                 override fun onCompleted(
                     gestureDescription: GestureDescription
                 ) {
-                    if (shouldContinue) {
+                    if (continuing) {
                         continueJoystickHold(next)
                     } else {
                         joystickHoldActive = false
@@ -134,22 +128,58 @@ class GGCAccessibilityService : AccessibilityService() {
 
         val gesture = GestureDescription.Builder()
             .addStroke(
-                GestureDescription.StrokeDescription(
-                    path, 0L, 100L
-                )
+                GestureDescription.StrokeDescription(path, 0L, 100L)
             )
             .build()
 
         return dispatchGameGesture(gesture)
     }
 
-    override fun onAccessibilityEvent(
-        event: AccessibilityEvent?
-    ) {}
+    // Ввод текста в доступное поле чата
+    fun typeText(message: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+
+        return try {
+            val fields = mutableListOf<AccessibilityNodeInfo>()
+            findEditableNodes(root, fields)
+
+            val field = fields.firstOrNull() ?: return false
+
+            val arguments = Bundle().apply {
+                putCharSequence(
+                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                    message
+                )
+            }
+
+            field.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                arguments
+            )
+        } catch (e: Exception) {
+            Log.e("GGC", "Ошибка ввода текста", e)
+            false
+        }
+    }
+
+    private fun findEditableNodes(
+        node: AccessibilityNodeInfo,
+        result: MutableList<AccessibilityNodeInfo>
+    ) {
+        if (node.isEditable && node.isEnabled) {
+            result.add(node)
+        }
+
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            findEditableNodes(child, result)
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
     override fun onInterrupt() {
         joystickHoldActive = false
-        Log.d("GGC", "Управление прервано")
     }
 
     override fun onDestroy() {
