@@ -16,6 +16,10 @@ class GameActionExecutor(
     private fun x(r: Float) = screenWidth * r
     private fun y(r: Float) = screenHeight * r
 
+    private fun cm(value: Float): Float {
+        return value * 160f / 2.54f * density
+    }
+
     fun execute(action: GameAction): Boolean {
         return when (action) {
             GameAction.LOOK_AROUND -> lookAround()
@@ -88,34 +92,16 @@ class GameActionExecutor(
         }
     }
 
-    private fun openBuildMenu(): Boolean {
-        controller.releaseJoystick()
-
-        // Кнопка находится в 5 см от левого края
-        // и в 4 см от верхнего края.
-        val leftOffset = 5f * 160f / 2.54f * density
-        val topOffset = 4f * 160f / 2.54f * density
-
-        handler.postDelayed({
-            controller.tap(
-                leftOffset.coerceIn(0f, screenWidth.toFloat()),
-                topOffset.coerceIn(0f, screenHeight.toFloat())
-            )
-        }, 200)
-
-        return true
-    }
-
     private fun lookAround(): Boolean {
         controller.releaseJoystick()
 
         handler.postDelayed({
             controller.swipe(
-                x(0.72f), y(0.52f),
-                x(0.94f), y(0.52f),
-                700
+                x(0.70f), y(0.52f),
+                x(0.96f), y(0.52f),
+                800
             )
-        }, 180)
+        }, 200)
 
         return true
     }
@@ -125,19 +111,21 @@ class GameActionExecutor(
 
         handler.postDelayed({
             if (up) {
+                // Взгляд вверх: свайп снизу вверх справа.
                 controller.swipe(
-                    x(0.84f), y(0.72f),
-                    x(0.84f), y(0.40f),
-                    650
+                    x(0.88f), y(0.78f),
+                    x(0.88f), y(0.38f),
+                    700
                 )
             } else {
+                // Взгляд вниз: свайп сверху вниз справа.
                 controller.swipe(
-                    x(0.84f), y(0.40f),
-                    x(0.84f), y(0.72f),
-                    650
+                    x(0.88f), y(0.38f),
+                    x(0.88f), y(0.78f),
+                    700
                 )
             }
-        }, 180)
+        }, 200)
 
         return true
     }
@@ -145,13 +133,33 @@ class GameActionExecutor(
     private fun jump(): Boolean {
         controller.releaseJoystick()
 
-        val margin = 5.5f * 160f / 2.54f * density
-        val jumpX = (screenWidth - margin).coerceIn(0f, screenWidth.toFloat())
-        val jumpY = (screenHeight - margin).coerceIn(0f, screenHeight.toFloat())
+        // 5 см от правой стенки, около 2 см от нижней.
+        val jumpX = screenWidth - cm(5f)
+        val jumpY = screenHeight - cm(2f)
 
         handler.postDelayed({
-            controller.press(jumpX, jumpY, 250L)
-        }, 180)
+            controller.press(
+                jumpX.coerceIn(0f, screenWidth.toFloat()),
+                jumpY.coerceIn(0f, screenHeight.toFloat()),
+                350L
+            )
+        }, 200)
+
+        return true
+    }
+
+    private fun openBuildMenu(): Boolean {
+        controller.releaseJoystick()
+
+        val leftOffset = cm(5f)
+        val topOffset = cm(4f)
+
+        handler.postDelayed({
+            controller.tap(
+                leftOffset.coerceIn(0f, screenWidth.toFloat()),
+                topOffset.coerceIn(0f, screenHeight.toFloat())
+            )
+        }, 200)
 
         return true
     }
@@ -192,16 +200,16 @@ class GameActionExecutor(
     ): Boolean {
         controller.releaseJoystick()
 
-        val startX = if (left) 0.92f else 0.72f
-        val endX = if (left) 0.72f else 0.92f
+        val startX = if (left) 0.94f else 0.70f
+        val endX = if (left) 0.70f else 0.94f
 
         handler.postDelayed({
             controller.swipe(
                 x(startX), y(0.52f),
                 x(endX), y(0.52f),
-                650
+                800
             )
-        }, 150)
+        }, 200)
 
         handler.postDelayed({
             if (backward) {
@@ -209,7 +217,7 @@ class GameActionExecutor(
             } else {
                 move(0f, -0.12f)
             }
-        }, 900)
+        }, 1100)
 
         return true
     }
