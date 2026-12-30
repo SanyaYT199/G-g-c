@@ -45,7 +45,6 @@ class GameActionExecutor(
 
             GameAction.JUMP -> jump()
 
-            // Кнопка кубика с захватом: поднять / отпустить предмет.
             GameAction.INTERACT -> {
                 controller.releaseJoystick()
                 handler.postDelayed({
@@ -85,7 +84,6 @@ class GameActionExecutor(
         }
     }
 
-    // Камера: свайп по свободной области справа.
     private fun lookAround(): Boolean {
         controller.releaseJoystick()
 
@@ -100,7 +98,6 @@ class GameActionExecutor(
         return true
     }
 
-    // Вертикальный поворот камеры справа.
     private fun lookVertical(up: Boolean): Boolean {
         controller.releaseJoystick()
 
@@ -123,7 +120,6 @@ class GameActionExecutor(
         return true
     }
 
-    // Кнопка прыжка с изображением ботинка.
     private fun jump(): Boolean {
         controller.releaseJoystick()
 
@@ -138,16 +134,14 @@ class GameActionExecutor(
         return true
     }
 
+    // Кнопка трёх разноцветных кубов в верхнем левом углу.
     private fun openBuildMenu(): Boolean {
         controller.releaseJoystick()
 
-        val leftOffset = cm(5f)
-        val topOffset = cm(4f)
-
         handler.postDelayed({
             controller.tap(
-                leftOffset.coerceIn(0f, screenWidth.toFloat()),
-                topOffset.coerceIn(0f, screenHeight.toFloat())
+                x(0.055f),
+                y(0.055f)
             )
         }, 200)
 
