@@ -84,14 +84,14 @@ class GameActionExecutor(
         }
     }
 
-    // Поворот камеры строго справа.
+    // Горизонтальный поворот камеры слева.
     private fun lookAround(): Boolean {
         controller.releaseJoystick()
 
         handler.postDelayed({
             controller.swipe(
-                x(0.80f), y(0.50f),
-                x(0.97f), y(0.50f),
+                x(0.05f), y(0.50f),
+                x(0.22f), y(0.50f),
                 750
             )
         }, 200)
@@ -99,20 +99,21 @@ class GameActionExecutor(
         return true
     }
 
+    // Вертикальный поворот камеры слева.
     private fun lookVertical(up: Boolean): Boolean {
         controller.releaseJoystick()
 
         handler.postDelayed({
             if (up) {
                 controller.swipe(
-                    x(0.89f), y(0.70f),
-                    x(0.89f), y(0.32f),
+                    x(0.13f), y(0.70f),
+                    x(0.13f), y(0.32f),
                     750
                 )
             } else {
                 controller.swipe(
-                    x(0.89f), y(0.32f),
-                    x(0.89f), y(0.70f),
+                    x(0.13f), y(0.32f),
+                    x(0.13f), y(0.70f),
                     750
                 )
             }
@@ -190,8 +191,8 @@ class GameActionExecutor(
     ): Boolean {
         controller.releaseJoystick()
 
-        val startX = if (left) 0.97f else 0.80f
-        val endX = if (left) 0.80f else 0.97f
+        val startX = if (left) 0.22f else 0.05f
+        val endX = if (left) 0.05f else 0.22f
 
         handler.postDelayed({
             controller.swipe(
