@@ -54,7 +54,6 @@ class GameActionExecutor(
             }
 
             GameAction.OPEN_BUILD_MENU -> openBuildMenu()
-
             GameAction.PLACE_BLOCK -> selectBlock(0)
 
             GameAction.ENTER_VEHICLE -> {
@@ -62,17 +61,10 @@ class GameActionExecutor(
                 controller.enterVehicle()
             }
 
-            GameAction.DRIVE_GAS ->
-                controller.drive(gas = true)
-
-            GameAction.DRIVE_BRAKE ->
-                controller.drive(brake = true)
-
-            GameAction.DRIVE_LEFT ->
-                controller.drive(left = true)
-
-            GameAction.DRIVE_RIGHT ->
-                controller.drive(right = true)
+            GameAction.DRIVE_GAS -> controller.drive(gas = true)
+            GameAction.DRIVE_BRAKE -> controller.drive(brake = true)
+            GameAction.DRIVE_LEFT -> controller.drive(left = true)
+            GameAction.DRIVE_RIGHT -> controller.drive(right = true)
 
             GameAction.STOP_DRIVING -> {
                 controller.stopDriving()
@@ -92,37 +84,36 @@ class GameActionExecutor(
         }
     }
 
-    // Поворот камеры в правой центральной области.
+    // Поворот камеры строго справа.
     private fun lookAround(): Boolean {
         controller.releaseJoystick()
 
         handler.postDelayed({
             controller.swipe(
-                x(0.62f), y(0.52f),
-                x(0.98f), y(0.52f),
-                1000
+                x(0.80f), y(0.50f),
+                x(0.97f), y(0.50f),
+                750
             )
         }, 200)
 
         return true
     }
 
-    // Вертикальное движение камеры в той же области.
     private fun lookVertical(up: Boolean): Boolean {
         controller.releaseJoystick()
 
         handler.postDelayed({
             if (up) {
                 controller.swipe(
-                    x(0.82f), y(0.76f),
-                    x(0.82f), y(0.28f),
-                    900
+                    x(0.89f), y(0.70f),
+                    x(0.89f), y(0.32f),
+                    750
                 )
             } else {
                 controller.swipe(
-                    x(0.82f), y(0.28f),
-                    x(0.82f), y(0.76f),
-                    900
+                    x(0.89f), y(0.32f),
+                    x(0.89f), y(0.70f),
+                    750
                 )
             }
         }, 200)
@@ -199,14 +190,14 @@ class GameActionExecutor(
     ): Boolean {
         controller.releaseJoystick()
 
-        val startX = if (left) 0.98f else 0.62f
-        val endX = if (left) 0.62f else 0.98f
+        val startX = if (left) 0.97f else 0.80f
+        val endX = if (left) 0.80f else 0.97f
 
         handler.postDelayed({
             controller.swipe(
-                x(startX), y(0.52f),
-                x(endX), y(0.52f),
-                1000
+                x(startX), y(0.50f),
+                x(endX), y(0.50f),
+                750
             )
         }, 200)
 
@@ -216,7 +207,7 @@ class GameActionExecutor(
             } else {
                 move(0f, -0.12f)
             }
-        }, 1300)
+        }, 1050)
 
         return true
     }
