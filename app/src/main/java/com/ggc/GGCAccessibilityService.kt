@@ -1,4 +1,3 @@
-
 package com.ggc
 
 import android.accessibilityservice.AccessibilityService
@@ -59,7 +58,6 @@ class GGCAccessibilityService : AccessibilityService() {
         targetX: Float,
         targetY: Float
     ): Boolean {
-
         stopVehicleHold()
 
         joystickHoldActive = true
@@ -159,8 +157,10 @@ class GGCAccessibilityService : AccessibilityService() {
 
         val points = mutableListOf<Pair<Float, Float>>()
 
-        if (gas) points.add(2700f to 1200f)
-        if (brake) points.add(2700f to 1450f)
+        // Опущенные координаты газа и заднего хода.
+        if (gas) points.add(2700f to 1500f)
+        if (brake) points.add(2700f to 1600f)
+
         if (left) points.add(400f to 1440f)
         if (right) points.add(750f to 1440f)
 
