@@ -45,10 +45,11 @@ class GameActionExecutor(
 
             GameAction.JUMP -> jump()
 
+            // Кнопка кубика с захватом: поднять / отпустить предмет.
             GameAction.INTERACT -> {
                 controller.releaseJoystick()
                 handler.postDelayed({
-                    controller.tap(x(0.86f), y(0.30f))
+                    controller.tap(x(0.25f), y(0.45f))
                 }, 200)
                 true
             }
@@ -84,14 +85,14 @@ class GameActionExecutor(
         }
     }
 
-    // Поворот камеры почти у правого края.
+    // Камера: свайп по свободной области справа.
     private fun lookAround(): Boolean {
         controller.releaseJoystick()
 
         handler.postDelayed({
             controller.swipe(
-                x(0.84f), y(0.50f),
-                x(0.99f), y(0.50f),
+                x(0.62f), y(0.50f),
+                x(0.94f), y(0.50f),
                 750
             )
         }, 200)
@@ -106,14 +107,14 @@ class GameActionExecutor(
         handler.postDelayed({
             if (up) {
                 controller.swipe(
-                    x(0.94f), y(0.70f),
-                    x(0.94f), y(0.32f),
+                    x(0.80f), y(0.70f),
+                    x(0.80f), y(0.32f),
                     750
                 )
             } else {
                 controller.swipe(
-                    x(0.94f), y(0.32f),
-                    x(0.94f), y(0.70f),
+                    x(0.80f), y(0.32f),
+                    x(0.80f), y(0.70f),
                     750
                 )
             }
@@ -122,16 +123,14 @@ class GameActionExecutor(
         return true
     }
 
+    // Кнопка прыжка с изображением ботинка.
     private fun jump(): Boolean {
         controller.releaseJoystick()
 
-        val jumpX = screenWidth - cm(5f)
-        val jumpY = screenHeight - cm(2f)
-
         handler.postDelayed({
             controller.press(
-                jumpX.coerceIn(0f, screenWidth.toFloat()),
-                jumpY.coerceIn(0f, screenHeight.toFloat()),
+                x(0.25f),
+                y(0.68f),
                 350L
             )
         }, 200)
@@ -191,8 +190,8 @@ class GameActionExecutor(
     ): Boolean {
         controller.releaseJoystick()
 
-        val startX = if (left) 0.99f else 0.84f
-        val endX = if (left) 0.84f else 0.99f
+        val startX = if (left) 0.94f else 0.62f
+        val endX = if (left) 0.62f else 0.94f
 
         handler.postDelayed({
             controller.swipe(
