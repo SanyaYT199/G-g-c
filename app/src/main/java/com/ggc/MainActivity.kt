@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private var actionsSinceBuild = 0
     private var buildPending = false
     private var actionsSinceLook = 0
+    private var lookUpNext = true
     private var lastMovementAction: GameAction? = null
 
     private val movementActions = listOf(
@@ -45,7 +46,6 @@ class MainActivity : ComponentActivity() {
         GameAction.MOVE_RIGHT,
         GameAction.MOVE_FORWARD_LEFT,
         GameAction.MOVE_FORWARD_RIGHT,
-        GameAction.JUMP,
         GameAction.JUMP,
         GameAction.STOP
     )
@@ -110,15 +110,17 @@ class MainActivity : ComponentActivity() {
                     "Управление: ${if (success) "выполнено" else "ошибка"}"
 
             } else {
-                val action = if (actionsSinceLook >= 2) {
+                val action = if (actionsSinceLook >= 1) {
                     actionsSinceLook = 0
 
-                    listOf(
-                        GameAction.LOOK_AROUND,
-                        GameAction.LOOK_AROUND,
-                        GameAction.LOOK_UP,
-                        GameAction.LOOK_DOWN
-                    ).random()
+                    val lookAction = when (Random.nextInt(4)) {
+                        0 -> GameAction.LOOK_AROUND
+                        1 -> GameAction.LOOK_AROUND
+                        2 -> GameAction.LOOK_UP
+                        else -> GameAction.LOOK_DOWN
+                    }
+
+                    lookAction
                 } else {
                     actionsSinceLook++
                     movementActions
@@ -294,6 +296,7 @@ class MainActivity : ComponentActivity() {
         actionsSinceBuild = 0
         actionsSinceLook = 0
         lastMovementAction = null
+        lookUpNext = true
         buildPending = false
         vehicleMode = false
         enteringVehicle = false
