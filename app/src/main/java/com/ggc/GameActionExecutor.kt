@@ -92,37 +92,37 @@ class GameActionExecutor(
         }
     }
 
+    // Поворот камеры в правой центральной области.
     private fun lookAround(): Boolean {
         controller.releaseJoystick()
 
         handler.postDelayed({
             controller.swipe(
-                x(0.70f), y(0.52f),
-                x(0.96f), y(0.52f),
-                800
+                x(0.62f), y(0.52f),
+                x(0.98f), y(0.52f),
+                1000
             )
         }, 200)
 
         return true
     }
 
+    // Вертикальное движение камеры в той же области.
     private fun lookVertical(up: Boolean): Boolean {
         controller.releaseJoystick()
 
         handler.postDelayed({
             if (up) {
-                // Взгляд вверх: свайп снизу вверх справа.
                 controller.swipe(
-                    x(0.88f), y(0.78f),
-                    x(0.88f), y(0.38f),
-                    700
+                    x(0.82f), y(0.76f),
+                    x(0.82f), y(0.28f),
+                    900
                 )
             } else {
-                // Взгляд вниз: свайп сверху вниз справа.
                 controller.swipe(
-                    x(0.88f), y(0.38f),
-                    x(0.88f), y(0.78f),
-                    700
+                    x(0.82f), y(0.28f),
+                    x(0.82f), y(0.76f),
+                    900
                 )
             }
         }, 200)
@@ -133,7 +133,6 @@ class GameActionExecutor(
     private fun jump(): Boolean {
         controller.releaseJoystick()
 
-        // 5 см от правой стенки, около 2 см от нижней.
         val jumpX = screenWidth - cm(5f)
         val jumpY = screenHeight - cm(2f)
 
@@ -200,14 +199,14 @@ class GameActionExecutor(
     ): Boolean {
         controller.releaseJoystick()
 
-        val startX = if (left) 0.94f else 0.70f
-        val endX = if (left) 0.70f else 0.94f
+        val startX = if (left) 0.98f else 0.62f
+        val endX = if (left) 0.62f else 0.98f
 
         handler.postDelayed({
             controller.swipe(
                 x(startX), y(0.52f),
                 x(endX), y(0.52f),
-                800
+                1000
             )
         }, 200)
 
@@ -217,7 +216,7 @@ class GameActionExecutor(
             } else {
                 move(0f, -0.12f)
             }
-        }, 1100)
+        }, 1300)
 
         return true
     }
