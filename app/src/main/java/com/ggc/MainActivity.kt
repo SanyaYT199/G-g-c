@@ -35,7 +35,6 @@ class MainActivity : ComponentActivity() {
     private var actionsSinceBuild = 0
     private var buildPending = false
     private var actionsSinceLook = 0
-    private var lookUpNext = true
     private var lastMovementAction: GameAction? = null
 
     private val movementActions = listOf(
@@ -47,6 +46,9 @@ class MainActivity : ComponentActivity() {
         GameAction.MOVE_FORWARD_LEFT,
         GameAction.MOVE_FORWARD_RIGHT,
         GameAction.JUMP,
+        GameAction.JUMP,
+        GameAction.INTERACT,
+        GameAction.INTERACT,
         GameAction.STOP
     )
 
@@ -113,16 +115,14 @@ class MainActivity : ComponentActivity() {
                 val action = if (actionsSinceLook >= 1) {
                     actionsSinceLook = 0
 
-                    val lookAction = when (Random.nextInt(4)) {
-                        0 -> GameAction.LOOK_AROUND
-                        1 -> GameAction.LOOK_AROUND
+                    when (Random.nextInt(4)) {
+                        0, 1 -> GameAction.LOOK_AROUND
                         2 -> GameAction.LOOK_UP
                         else -> GameAction.LOOK_DOWN
                     }
-
-                    lookAction
                 } else {
                     actionsSinceLook++
+
                     movementActions
                         .filter { it != lastMovementAction }
                         .random()
@@ -140,8 +140,17 @@ class MainActivity : ComponentActivity() {
 
                 val success = executor.execute(action)
 
+                val description = when (action) {
+                    GameAction.JUMP -> "Гоша прыгает"
+                    GameAction.INTERACT -> "Гоша взаимодействует с предметом"
+                    GameAction.LOOK_AROUND -> "Гоша осматривается"
+                    GameAction.LOOK_UP -> "Гоша смотрит вверх"
+                    GameAction.LOOK_DOWN -> "Гоша смотрит вниз"
+                    else -> "Гоша самостоятельно действует"
+                }
+
                 statusText.text =
-                    "Гоша самостоятельно действует\n" +
+                    "$description\n" +
                     "Действие: $action\n" +
                     "Фраз: ${phrases.total()}\n" +
                     "Управление: ${if (success) "выполнено" else "ошибка"}"
@@ -211,6 +220,7 @@ class MainActivity : ComponentActivity() {
         vehicleButton = Button(this).apply {
             text = "Режим транспорта: выключен"
             isEnabled = false
+
             setOnClickListener {
                 if (!vehicleMode && !enteringVehicle) {
                     vehicleMode = true
@@ -296,7 +306,6 @@ class MainActivity : ComponentActivity() {
         actionsSinceBuild = 0
         actionsSinceLook = 0
         lastMovementAction = null
-        lookUpNext = true
         buildPending = false
         vehicleMode = false
         enteringVehicle = false
